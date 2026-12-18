@@ -6,13 +6,21 @@ import { buildWorkoutReport } from "./report.ts";
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
 // Sessions: AES-GCM-encrypted HttpOnly cookie (Workers are stateless).
 
-const MOCK_TITLES = ["Abdominal (Máquina)","Afundo No Smith","Agachamento Hack (Máquina)","Cadeira Abdutora (Máquina)","Cadeira Extensora (Máquina)","Cadeira Flexora (Máquina)","Crossover na Polia","Crucifixo (Máquina)","Crucifixo Inclinado Máquina","Crucifixo Invertido (Cabo)","Crucifixo Invertido (Halter)","Desenvolvimento Arnold (Halter)","Elevação Frontal C/ Arco","Elevação Lateral Sentado (Halter)","Elevação Lateral Unilateral (Cabo)","Elevação Pélvica (Barra)","Encolhimento (Halter)","Hex Press Inclinado (H)","Leg Press 45º (Máquina)","Mesa Flexora (Máquina)","Panturrilha em Pé (Máquina)","Panturrilha no Leg Press","Puxada Alta (Cabo)","Puxada Unilateral diagonal","Remada Curvada (Barra)","Remada Meadows (Barra)","Remada Sentada com Pegada Aberta (Cabo)","Remada Serrote (Halter)","Rosca Direta (Cabo)","Rosca Martelo (Halter)","Rosca Scott (Máquina)","Stiff Halteres","Supino Inclinado (Halter)","Supino Reto (Halter)","Tríceps Coice (Cabo)","Tríceps na Polia com Corda"];
+const MOCK_TITLES = ["Abdominal (Máquina)","Afundo No Smith","Agachamento Hack (Máquina)","Cadeira Abdutora (Máquina)","Cadeira Extensora (Máquina)","Cadeira Flexora (Máquina)","Crossover na Polia","Crucifixo (Máquina)","Crucifixo Inclinado Máquina","Crucifixo Invertido (Cabo)","Crucifixo Invertido (Halter)","Desenvolvimento Arnold (Halter)","Desenvolvimento Militar (Halter)","Elevação Frontal C/ Arco","Elevação Lateral Sentado (Halter)","Elevação Lateral Unilateral (Cabo)","Elevação Pélvica (Barra)","Encolhimento (Halter)","Hex Press Inclinado (H)","Leg Press 45º (Máquina)","Mesa Flexora (Máquina)","Panturrilha em Pé (Máquina)","Panturrilha no Leg Press","Puxada Alta (Cabo)","Puxada Unilateral diagonal","Remada Curvada (Barra)","Remada Meadows (Barra)","Remada Sentada com Pegada Aberta (Cabo)","Remada Serrote (Halter)","Rosca Direta (Cabo)","Rosca Martelo (Halter)","Rosca Scott (Máquina)","Stiff Halteres","Supino Inclinado (Halter)","Supino Reto (Halter)","Tríceps Coice (Cabo)","Tríceps na Polia com Corda"];
 
 const ALIASES = {
   "supino reto":"Supino Reto (Halter)","supino inclinado":"Supino Inclinado (Halter)",
   "crucifixo":"Crucifixo (Máquina)","crucifixo inclinado":"Crucifixo Inclinado Máquina",
   "crucifixo invertido":"Crucifixo Invertido (Cabo)","crossover":"Crossover na Polia",
   "desenvolvimento arnold":"Desenvolvimento Arnold (Halter)",
+  "desenvolvimento com halteres":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)","Dumbbell Shoulder Press"],
+  "desenvolvimento halteres":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)"],
+  "desenvolvimento halter":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)"],
+  "desenvolvimento militar":["Desenvolvimento Militar (Halter)","Desenvolvimento Militar (Barra)","Desenvolvimento Militar","Overhead Press (Barbell)","Shoulder Press (Dumbbell)"],
+  "desenvolvimento":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)","Dumbbell Shoulder Press"],
+  "dumbbell shoulder press":["Shoulder Press (Dumbbell)","Dumbbell Shoulder Press","Desenvolvimento Militar (Halter)"],
+  "shoulder press":["Shoulder Press (Dumbbell)","Shoulder Press (Barbell)","Desenvolvimento Militar (Halter)","Desenvolvimento Militar (Barra)"],
+  "overhead press":["Overhead Press (Barbell)","Desenvolvimento Militar (Barra)","Desenvolvimento Militar (Halter)"],
   "elevacao lateral":"Elevação Lateral Sentado (Halter)","elevacao frontal":"Elevação Frontal C/ Arco",
   "triceps corda":"Tríceps na Polia com Corda","triceps na polia":"Tríceps na Polia com Corda",
   "triceps coice":"Tríceps Coice (Cabo)","puxada alta":"Puxada Alta (Cabo)",
@@ -32,8 +40,8 @@ const ALIASES = {
 };
 
 const STRINGS = {
-  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso (s)",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy.",oauth_error:"Estado/código OAuth inválido. Tente conectar novamente.",file_too_large:"Arquivo maior que 2 MB.",copy_failed:"Não foi possível copiar automaticamente — selecione o texto e copie manualmente.",generic_error:"Algo deu errado ao falar com o Hevy. Tente novamente em instantes.",empty_approve:"Nenhum exercício válido para aprovar. Volte e confira a prévia.",csrf_error:"Sessão expirada ou formulário inválido. Volte ao início e tente novamente.",not_found:"Página não encontrada."},
-  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest (s)",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy.",oauth_error:"Invalid OAuth state/code. Please try connecting again.",file_too_large:"File is larger than 2 MB.",copy_failed:"Automatic copy failed — select the text and copy it manually.",generic_error:"Something went wrong talking to Hevy. Please try again shortly.",empty_approve:"No valid exercises to approve. Go back and review the preview.",csrf_error:"Session expired or invalid form. Go back to the start and try again.",not_found:"Page not found."},
+  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso (s)",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy.",oauth_error:"Estado/código OAuth inválido. Tente conectar novamente.",file_too_large:"Arquivo maior que 2 MB.",copy_failed:"Não foi possível copiar automaticamente — selecione o texto e copie manualmente.",generic_error:"Algo deu errado ao falar com o Hevy. Tente novamente em instantes.",empty_approve:"Nenhum exercício válido para aprovar. Volte e confira a prévia.",csrf_error:"Sessão expirada ou formulário inválido. Volte ao início e tente novamente.",not_found:"Página não encontrada.",search_exercise:"Buscar outro exercício no catálogo…",create_new:"Criar novo exercício",create_scope_error:"Para criar um exercício novo, reconecte o Hevy concedendo a permissão de criar exercícios (modify-exercise). Depois refaça a prévia.",reconnect:"Reconectar com o Hevy",created_exercise:"Exercício criado",folder_label:"Pasta da rotina",folder_none:"Sem pasta (My Routines)",folder_new:"Criar nova pasta…",folder_new_placeholder:"Nome da nova pasta"},
+  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest (s)",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy.",oauth_error:"Invalid OAuth state/code. Please try connecting again.",file_too_large:"File is larger than 2 MB.",copy_failed:"Automatic copy failed — select the text and copy it manually.",generic_error:"Something went wrong talking to Hevy. Please try again shortly.",empty_approve:"No valid exercises to approve. Go back and review the preview.",csrf_error:"Session expired or invalid form. Go back to the start and try again.",not_found:"Page not found.",search_exercise:"Search the catalog for another exercise…",create_new:"Create new exercise",create_scope_error:"To create a new exercise, reconnect Hevy granting the create-exercise permission (modify-exercise). Then rebuild the preview.",reconnect:"Reconnect with Hevy",created_exercise:"Exercise created",folder_label:"Routine folder",folder_none:"No folder (My Routines)",folder_new:"Create new folder…",folder_new_placeholder:"New folder name"},
 };
 const t=(lang,k)=>(STRINGS[lang]||STRINGS.en)[k]||STRINGS.en[k]||k;
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -90,8 +98,8 @@ export function matchExercise(rawName,catalogTitles){
   const norm=normalize(rawName);
   for(const alias of Object.keys(ALIASES).sort((x,y)=>y.length-x.length)){
     if(norm===alias||norm.startsWith(alias+" ")){
-      const target=ALIASES[alias];
-      if(catalogTitles.includes(target)) return {match:target,confidence:0.97,via:"alias",alternatives:[]};
+      for(const target of [].concat(ALIASES[alias]))
+        if(catalogTitles.includes(target)) return {match:target,confidence:0.97,via:"alias",alternatives:[]};
     }
   }
   for(const cand of catalogTitles)
@@ -112,7 +120,7 @@ export function buildPreview(text,catalog){
   }
   return parsed;
 }
-export function buildRoutinePayload(title,exercises){
+export function buildRoutinePayload(title,exercises,folderId=null){
   const out=[];
   for(const ex of exercises){
     if(!ex.exercise_template_id) continue;
@@ -124,7 +132,7 @@ export function buildRoutinePayload(title,exercises){
     out.push({exercise_template_id:ex.exercise_template_id,superset_id:null,
       rest_seconds:ex.rest_seconds??null,notes:ex.notes??null,sets});
   }
-  return {routine:{title:title||"CoachLink routine",folder_id:null,
+  return {routine:{title:title||"CoachLink routine",folder_id:folderId??null,
     notes:"Imported with CoachLink from coach text (approved in preview).",exercises:out}};
 }
 
@@ -155,7 +163,8 @@ async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   const resp=await fetch(url,{method,headers,body});
   const text=await resp.text();
   let json={}; try{ json=text?JSON.parse(text):{}; }catch{ /* non-JSON */ }
-  if(!resp.ok) throw new Error(`Hevy API request failed (${resp.status})`);
+  if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; throw err; }
+  if(text&&!Object.keys(json).length) json={_raw:text.trim()};
   return json;
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
@@ -182,7 +191,55 @@ async function exerciseCatalog(c,tokens){
     page++;
   }
 }
+async function routineFolders(c,tokens){
+  const folders=[]; let page=1;
+  while(true){
+    const resp=await hevyRequest(`${c.apiBase}/v1/routine_folders?page=${page}&pageSize=10`,
+      {headers:{Authorization:`Bearer ${tokens.access_token}`}});
+    folders.push(...(resp.routine_folders||[]));
+    if(page>=(+resp.page_count||1)) return folders;
+    page++;
+  }
+}
+async function createRoutineFolder(c,tokens,title){
+  const existing=(await routineFolders(c,tokens)).find(f=>normalize(f.title)===normalize(title));
+  if(existing) return existing.id;
+  const result=await hevyRequest(`${c.apiBase}/v1/routine_folders`,{method:"POST",
+    headers:{Authorization:`Bearer ${tokens.access_token}`,"Content-Type":"application/json"},
+    body:JSON.stringify({routine_folder:{title}})});
+  const id=result.routine_folder?.id??result.id;
+  if(id==null) throw new Error("Hevy did not return the new folder id");
+  return id;
+}
 const mockCatalog=()=>MOCK_TITLES.map((title,i)=>({id:`mock-${String(i).padStart(3,"0")}`,title,is_custom:false}));
+
+// Custom exercise creation (POST /v1/exercise_templates, scope modify-exercise).
+export function guessExerciseMeta(title){
+  const n=normalize(title);
+  const equipment=/halter|dumbbell/.test(n)?"dumbbell":/barra|barbell/.test(n)?"barbell":
+    /maquina|machine|smith/.test(n)?"machine":/kettlebell/.test(n)?"kettlebell":
+    /elastico|resistance band/.test(n)?"resistance_band":"other";
+  const muscle=/desenvolvimento|shoulder|ombro|elevacao|overhead/.test(n)?"shoulders":
+    /supino|peito|chest|crucifixo|fly/.test(n)?"chest":
+    /rosca|curl|biceps/.test(n)?"biceps":/triceps/.test(n)?"triceps":
+    /puxada|barra fixa|pull|lat/.test(n)?"lats":/remada|row/.test(n)?"upper_back":
+    /agachamento|squat|leg press|extensora/.test(n)?"quadriceps":
+    /stiff|flexora|hamstring|terra|deadlift/.test(n)?"hamstrings":
+    /panturrilha|calf/.test(n)?"calves":/abdominal|abs|prancha|plank/.test(n)?"abdominals":
+    /encolhimento|shrug|trapezio/.test(n)?"traps":/elevacao pelvica|glute|hip thrust/.test(n)?"glutes":"other";
+  return {exercise_type:"weight_reps",equipment_category:equipment,muscle_group:muscle,other_muscles:[]};
+}
+async function createCustomExercise(c,tokens,title){
+  const catalog=await exerciseCatalog(c,tokens);
+  const existing=catalog.find(x=>normalize(x.title)===normalize(title));
+  if(existing) return existing.id;
+  const result=await hevyRequest(`${c.apiBase}/v1/exercise_templates`,{method:"POST",
+    headers:{Authorization:`Bearer ${tokens.access_token}`,"Content-Type":"application/json"},
+    body:JSON.stringify({exercise:{title,...guessExerciseMeta(title)}})});
+  const id=result.id||result._raw||result.exercise_template_id;
+  if(!id) throw new Error("Hevy did not return the new exercise id");
+  return String(id).replace(/^"|"$/g,"");
+}
 
 // ---------- HTTP ----------
 const CSS=`:root{color-scheme:dark;--bg:#090d12;--surface:#111821;--surface-2:#151f2b;--surface-3:#1b2837;--line:#263445;--text:#f4f7fb;--muted:#9aa9ba;--subtle:#718195;--accent:#4c91ff;--accent-strong:#2878f0;--accent-soft:rgba(76,145,255,.12);--success:#43c98b;--warning:#f2bd62;--danger:#f07878;--radius:18px;--shadow:0 18px 50px rgba(0,0,0,.22)}
@@ -292,8 +349,10 @@ export default {
 
       if(url.pathname==="/auth/login"&&request.method==="GET"){
         session.oauth_state=b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
+        const extra=q.get("extra")==="modify-exercise"&&!c.scopes.includes("modify-exercise")
+          ?" modify-exercise":"";
         const p=new URLSearchParams({client_id:c.clientId,redirect_uri:c.redirectUri,
-          response_type:"code",scope:c.scopes,state:session.oauth_state});
+          response_type:"code",scope:c.scopes+extra,state:session.oauth_state});
         return redirect(`${c.authorizeUrl}?${p}`);
       }
       if(url.pathname==="/oauth/callback"&&request.method==="GET"){
@@ -370,10 +429,11 @@ export default {
           try { sourceText=spreadsheetToCoachText(sourceText,"treino.csv",selectedWeek,lang); }
           catch(err) { return respond(page(lang,esc(err.message||err)),400); }
         }
-        let catalog,isMock;
+        let catalog,isMock,folders=[];
         if(session.tokens&&!c.mockMode){
           session.tokens=await ensureFresh(c,session.tokens);
           catalog=await exerciseCatalog(c,session.tokens); isMock=false;
+          try{ folders=await routineFolders(c,session.tokens); }catch{ folders=[]; }
         } else { catalog=mockCatalog(); isMock=true; }
         const preview=buildPreview(sourceText,catalog);
         if(!preview.exercises.length)
@@ -387,7 +447,9 @@ export default {
             opts.push(`<option value='${esc(cand.exercise_template_id)}|${esc(cand.name)}'${cand.name===ex.match?" selected":""}>${esc(cand.name)} (${Math.round(cand.confidence*100)}%)</option>`);
           }
           const warn=ex.needs_check?` <span class='warn'>⚠ ${esc(t(lang,"low_conf"))}</span>`:"";
-          return `<tr><td>${esc(ex.raw_name)}</td><td><select name='ex_${i}'>${opts.join("")}</select>${warn}</td>
+          return `<tr><td>${esc(ex.raw_name)}</td><td><select name='ex_${i}' id='ex_${i}'>${opts.join("")}</select>${warn}
+            <input type='search' class='ex-search' data-target='ex_${i}' placeholder='${esc(t(lang,"search_exercise"))}' autocomplete='off' style='margin-top:6px'>
+            <div class='ex-results' data-for='ex_${i}'></div></td>
             <td>${Math.round(ex.confidence*100)}% <span class='small'>${esc(ex.via)}</span></td>
             <td><input name='sets_${i}' value='${ex.sets}' size='2'> × <input name='reps_${i}' value='${esc(ex.reps)}' size='5'></td>
             <td><input name='rest_${i}' value='${ex.rest_seconds??""}' size='4'></td></tr>
@@ -397,9 +459,38 @@ export default {
           ${isMock?`<p class="banner">${esc(t(lang,"mock_banner"))}</p>`:""}
           <form method='post' action='/approve'>${csrfField}<label>${esc(t(lang,"routine_title"))}</label>
           <input name='title' value="${esc(preview.title||"")}">
+          <label>${esc(t(lang,"folder_label"))}</label>
+          <select name='folder_id'><option value=''>${esc(t(lang,"folder_none"))}</option>${folders.map(f=>`<option value='${esc(f.id)}'>${esc(f.title)}</option>`).join("")}<option value='create'>${esc(t(lang,"folder_new"))}</option></select>
+          <input name='new_folder_title' placeholder='${esc(t(lang,"folder_new_placeholder"))}' style='margin-top:6px'>
           <input type='hidden' name='count' value='${preview.exercises.length}'>
           <div class='table-wrap'><table><tr><th>${esc(t(lang,"col_coach"))}</th><th>${esc(t(lang,"col_match"))}</th><th>${esc(t(lang,"col_conf"))}</th><th>${esc(t(lang,"col_sets"))}</th><th>${esc(t(lang,"col_rest"))}</th></tr>${rows}</table></div>
-          <p><button>${esc(t(lang,"approve_btn"))}</button></p></form>`));
+          <p><button>${esc(t(lang,"approve_btn"))}</button></p></form>
+          <script id='catalog-data' type='application/json'>${JSON.stringify(catalog.map(x=>({id:x.id,title:x.title}))).replace(/</g,"\\u003c")}</script>
+          <script>
+          const CATALOG=JSON.parse(document.getElementById('catalog-data').textContent);
+          const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+          const CREATE_LABEL=${JSON.stringify(t(lang,"create_new"))};
+          document.querySelectorAll('.ex-search').forEach(inp=>{
+            const box=document.querySelector(".ex-results[data-for='"+inp.dataset.target+"']");
+            const sel=document.getElementById(inp.dataset.target);
+            const pick=(value,label)=>{let o=[...sel.options].find(o=>o.value===value);
+              if(!o){o=document.createElement('option');o.value=value;o.textContent=label;sel.appendChild(o);}
+              sel.value=value;inp.value='';box.innerHTML='';};
+            inp.addEventListener('input',()=>{
+              const q=norm(inp.value.trim());box.innerHTML='';
+              if(q.length<2)return;
+              CATALOG.filter(x=>norm(x.title).includes(q)).slice(0,8).forEach(x=>{
+                const b=document.createElement('button');b.type='button';b.className='text-link';
+                b.style.cssText='display:block;padding:6px 2px;text-align:left';b.textContent=x.title;
+                b.onclick=()=>pick(x.id+'|'+x.title,x.title+' (manual)');box.appendChild(b);});
+              const title=inp.value.trim();
+              const b=document.createElement('button');b.type='button';b.className='text-link';
+              b.style.cssText='display:block;padding:6px 2px;text-align:left';
+              b.textContent='+ '+CREATE_LABEL+': \u201c'+title+'\u201d';
+              b.onclick=()=>pick('create|'+title,CREATE_LABEL+': '+title);box.appendChild(b);
+            });
+          });
+          </script>`));
       }
 
       if(url.pathname==="/approve"&&request.method==="POST"){
@@ -415,7 +506,29 @@ export default {
             notes:String(form.get(`notes_${i}`)||"")||null});
         }
         if(!approved.length) return respond(page(lang,`<p class='warn'>${esc(t(lang,"empty_approve"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),400);
-        const payload=buildRoutinePayload(String(form.get("title")||""),approved);
+        const toCreate=approved.filter(a=>a.exercise_template_id==="create");
+        if(toCreate.length&&!c.mockMode&&session.tokens){
+          session.tokens=await ensureFresh(c,session.tokens);
+          try{
+            for(const a of toCreate) a.exercise_template_id=await createCustomExercise(c,session.tokens,a.match);
+          }catch(err){
+            if(err.status===401||err.status===403)
+              return respond(page(lang,`<p class='warn'>${esc(t(lang,"create_scope_error"))}</p><p><a class='btn' href='/auth/login?extra=modify-exercise'>${esc(t(lang,"reconnect"))}</a></p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),403);
+            throw err;
+          }
+        } else {
+          for(const a of toCreate) a.exercise_template_id=`new-exercise:${a.match}`;
+        }
+        let folderId=null;
+        const folderSel=String(form.get("folder_id")||"");
+        const newFolderTitle=String(form.get("new_folder_title")||"").trim();
+        if(folderSel==="create"&&newFolderTitle){
+          if(!c.mockMode&&session.tokens){
+            session.tokens=await ensureFresh(c,session.tokens);
+            folderId=await createRoutineFolder(c,session.tokens,newFolderTitle);
+          } else folderId=`new-folder:${newFolderTitle}`;
+        } else if(/^\d+$/.test(folderSel)) folderId=Number(folderSel);
+        const payload=buildRoutinePayload(String(form.get("title")||""),approved,folderId);
         if(c.mockMode||!session.tokens)
           return respond(page(lang,`<p>${esc(t(lang,"dry_run"))}</p><pre>${esc(JSON.stringify(payload,null,2))}</pre><p><a href='/'>${esc(t(lang,"back"))}</a></p>`));
         session.tokens=await ensureFresh(c,session.tokens);
