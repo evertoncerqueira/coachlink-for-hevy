@@ -78,18 +78,18 @@ Nunca coloque secrets em `wrangler.jsonc`, no código, em commits, issues ou log
 
 ## Estado atual (app v0.2, mock ligado)
 
-- `GET /`: home bilíngue PT/EN — colar o treino do coach ou enviar CSV/TSV (até 2 MB), com preview aprovável.
+- `GET /`: colar texto ou tabela Markdown copiada do WhatsApp/Antifofista; selecionar a semana e revisar a prévia antes de criar a rotina. Também aceita CSV/TSV (até 2 MB).
 - `GET /auth/login`: inicia o OAuth do Hevy (state anti-CSRF).
 - `GET /oauth/callback`: valida `state`, troca o code por tokens (refresh automático).
 - `POST /preview` / `POST /approve`: estrutura o texto, casa exercícios com o
   catálogo (confiança + alternativas) e, aprovado, cria a rotina no Hevy.
-- `POST /hevy-webhook`: valida `Hevy-Signature` com HMAC-SHA256 usando `HEVY_CLIENT_SECRET` e lê `workoutId`/`userId`. O ACK está implementado; processamento exige persistência de tokens e idempotência durável ainda pendentes.
+- `GET /report?days=7|15|30`: consulta o histórico de treinos do Hevy e gera relatório copiável para o treinador, com frequência, séries, volume estimado e resumo por exercício. Não exige processamento por webhook.
 - `GET /healthz`: `{"ok":true,"mock_mode":true,"oauth_ready":...}`.
 - Sessão em cookie AES-GCM HttpOnly; token nunca vai pro cliente em claro.
 - `COACHLINK_MOCK_MODE=1` (vars no `wrangler.jsonc`): dry-run — aprovar mostra
   o payload exato e **não escreve** no Hevy. Virar pra `0` + redeploy depois
   de testar o OAuth ponta a ponta. Detalhes em `DEPLOY.md`.
-- Importação de planilha: CSV/TSV com cabeçalhos reconhecidos em português/inglês; não usa IA. XLSX direto depende de validar uma amostra real do Antifofista.
+- Importação de tabelas: suporta tabela Markdown copiada do chat/WhatsApp com colunas Semana 1, Semana 2 etc.; CSV/TSV também é aceito. XLSX direto ainda não é suportado.
 - Testes: `npm test` (inclui parser de planilha e webhook assinado).
 
 ## Próximas etapas
@@ -97,4 +97,4 @@ Nunca coloque secrets em `wrangler.jsonc`, no código, em commits, issues ou log
 1. Testar OAuth + preview + approve (mock) na conta do Everton.
 2. Desligar o mock e criar a primeira rotina real.
 3. Pedir a review da integração no Developer Portal (destrava >10 contas).
-4. Relatório pro coach via webhook + sticker pós-treino.
+4. Validar relatório com dados reais da conta e aprimorar comparação planejado × realizado.
