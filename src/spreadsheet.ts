@@ -64,7 +64,7 @@ export function spreadsheetToCoachText(input, filename = "treino.csv") {
 
   const get = (row, index) => index >= 0 ? String(row[index] ?? "").trim() : "";
   const output = [];
-  let activeRoutine = "";
+  let activeRoutine = "";\n  const routines = new Set();
   for (const row of rows.slice(1)) {
     const exercise = get(row, columns.exercise);
     if (!exercise) continue;
