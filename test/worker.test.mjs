@@ -35,9 +35,9 @@ test("healthz + home + webhook + oauth redirect", async () => {
   const home = await req("/");
   assert.equal(home.status, 200);
   assert.match(await home.text(), /CoachLink/);
-  const wh = await req("/hevy-webhook", { method: "POST", body: JSON.stringify({ workout_id: "w1" }),
+  const wh = await req("/hevy-webhook", { method: "POST", body: JSON.stringify({ type: "workout.created", workoutId: "w1", userId: "u1" }),
     headers: { "Content-Type": "application/json" } });
-  assert.deepEqual(await wh.json(), { ok: true, duplicate: false, workout_id: "w1" });
+  assert.equal(wh.status, 503); // refuses unsigned webhooks when no client secret is configured
   const login = await req("/auth/login");
   assert.equal(login.status, 302);
   assert.match(login.headers.get("Location"), /^https:\/\/hevy\.com\/oauth\/authorize\?/);
