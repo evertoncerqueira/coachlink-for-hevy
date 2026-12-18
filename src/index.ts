@@ -8,40 +8,146 @@ import { buildWorkoutReport } from "./report.ts";
 
 const MOCK_TITLES = ["Abdominal (Máquina)","Afundo No Smith","Agachamento Hack (Máquina)","Cadeira Abdutora (Máquina)","Cadeira Extensora (Máquina)","Cadeira Flexora (Máquina)","Crossover na Polia","Crucifixo (Máquina)","Crucifixo Inclinado Máquina","Crucifixo Invertido (Cabo)","Crucifixo Invertido (Halter)","Desenvolvimento Arnold (Halter)","Desenvolvimento Militar (Halter)","Elevação Frontal C/ Arco","Elevação Lateral Sentado (Halter)","Elevação Lateral Unilateral (Cabo)","Elevação Pélvica (Barra)","Encolhimento (Halter)","Hex Press Inclinado (H)","Leg Press 45º (Máquina)","Mesa Flexora (Máquina)","Panturrilha em Pé (Máquina)","Panturrilha no Leg Press","Puxada Alta (Cabo)","Puxada Unilateral diagonal","Remada Curvada (Barra)","Remada Meadows (Barra)","Remada Sentada com Pegada Aberta (Cabo)","Remada Serrote (Halter)","Rosca Direta (Cabo)","Rosca Martelo (Halter)","Rosca Scott (Máquina)","Stiff Halteres","Supino Inclinado (Halter)","Supino Reto (Halter)","Tríceps Coice (Cabo)","Tríceps na Polia com Corda"];
 
+// PT coach names -> Hevy catalog titles. The official Hevy catalog is in
+// English (is_custom:false); a user's own custom exercises (is_custom:true)
+// often carry PT names. Targets are tried in order, so official EN titles
+// come first and PT titles are only a fallback — otherwise routines end up
+// built from custom exercises even when an official equivalent exists.
 const ALIASES = {
-  "supino reto":"Supino Reto (Halter)","supino inclinado":"Supino Inclinado (Halter)",
-  "crucifixo":"Crucifixo (Máquina)","crucifixo inclinado":"Crucifixo Inclinado Máquina",
-  "crucifixo invertido":"Crucifixo Invertido (Cabo)","crossover":"Crossover na Polia",
-  "desenvolvimento arnold":"Desenvolvimento Arnold (Halter)",
-  "desenvolvimento com halteres":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)","Dumbbell Shoulder Press"],
-  "desenvolvimento halteres":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)"],
-  "desenvolvimento halter":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)"],
-  "desenvolvimento militar":["Desenvolvimento Militar (Halter)","Desenvolvimento Militar (Barra)","Desenvolvimento Militar","Overhead Press (Barbell)","Shoulder Press (Dumbbell)"],
-  "desenvolvimento":["Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres","Desenvolvimento (Halter)","Shoulder Press (Dumbbell)","Dumbbell Shoulder Press"],
-  "dumbbell shoulder press":["Shoulder Press (Dumbbell)","Dumbbell Shoulder Press","Desenvolvimento Militar (Halter)"],
-  "shoulder press":["Shoulder Press (Dumbbell)","Shoulder Press (Barbell)","Desenvolvimento Militar (Halter)","Desenvolvimento Militar (Barra)"],
-  "overhead press":["Overhead Press (Barbell)","Desenvolvimento Militar (Barra)","Desenvolvimento Militar (Halter)"],
-  "elevacao lateral":"Elevação Lateral Sentado (Halter)","elevacao frontal":"Elevação Frontal C/ Arco",
-  "triceps corda":"Tríceps na Polia com Corda","triceps na polia":"Tríceps na Polia com Corda",
-  "triceps coice":"Tríceps Coice (Cabo)","puxada alta":"Puxada Alta (Cabo)",
-  "puxada unilateral":"Puxada Unilateral diagonal","remada curvada":"Remada Curvada (Barra)",
-  "remada serrote":"Remada Serrote (Halter)","remada sentada":"Remada Sentada com Pegada Aberta (Cabo)",
-  "rosca direta":"Rosca Direta (Cabo)","rosca martelo":"Rosca Martelo (Halter)",
-  "rosca scott":"Rosca Scott (Máquina)","agachamento hack":"Agachamento Hack (Máquina)",
-  "leg press":"Leg Press 45º (Máquina)","cadeira extensora":"Cadeira Extensora (Máquina)",
-  "cadeira flexora":"Cadeira Flexora (Máquina)","mesa flexora":"Mesa Flexora (Máquina)",
-  "cadeira abdutora":"Cadeira Abdutora (Máquina)","stiff":"Stiff Halteres","afundo":"Afundo No Smith",
-  "elevacao pelvica":"Elevação Pélvica (Barra)","panturrilha em pe":"Panturrilha em Pé (Máquina)",
-  "panturrilha":"Panturrilha em Pé (Máquina)","abdominal":"Abdominal (Máquina)",
-  "encolhimento":"Encolhimento (Halter)","bench press":"Supino Reto (Halter)",
-  "incline bench press":"Supino Inclinado (Halter)","lat pulldown":"Puxada Alta (Cabo)",
-  "leg press 45":"Leg Press 45º (Máquina)","hammer curl":"Rosca Martelo (Halter)",
-  "lateral raise":"Elevação Lateral Sentado (Halter)",
+  // peito
+  "supino reto halteres":["Bench Press (Dumbbell)","Supino Reto (Halter)"],
+  "supino reto halter":["Bench Press (Dumbbell)","Supino Reto (Halter)"],
+  "supino reto barra":["Bench Press (Barbell)","Supino Reto (Barra)"],
+  "supino reto maquina":["Chest Press (Machine)","Supino Reto (Máquina)"],
+  "supino reto":["Bench Press (Barbell)","Bench Press (Dumbbell)","Supino Reto (Halter)","Supino Reto (Barra)"],
+  "supino inclinado halteres":["Incline Bench Press (Dumbbell)","Supino Inclinado (Halter)"],
+  "supino inclinado halter":["Incline Bench Press (Dumbbell)","Supino Inclinado (Halter)"],
+  "supino inclinado barra":["Incline Bench Press (Barbell)","Supino Inclinado (Barra)"],
+  "supino inclinado maquina":["Incline Chest Press (Machine)","Supino Inclinado (Máquina)"],
+  "supino inclinado":["Incline Bench Press (Dumbbell)","Incline Bench Press (Barbell)","Supino Inclinado (Halter)"],
+  "supino declinado":["Decline Bench Press (Barbell)","Decline Bench Press (Dumbbell)","Supino Declinado (Barra)"],
+  "supino maquina":["Chest Press (Machine)","Supino (Máquina)"],
+  "supino":["Bench Press (Barbell)","Bench Press (Dumbbell)","Supino Reto (Halter)"],
+  "crucifixo inclinado":["Incline Chest Fly (Dumbbell)","Crucifixo Inclinado Máquina","Crucifixo Inclinado (Halter)"],
+  "crucifixo invertido cabo":["Rear Delt Reverse Fly (Cable)","Crucifixo Invertido (Cabo)"],
+  "crucifixo invertido halter":["Rear Delt Reverse Fly (Dumbbell)","Crucifixo Invertido (Halter)"],
+  "crucifixo invertido maquina":["Rear Delt Reverse Fly (Machine)","Crucifixo Invertido (Máquina)"],
+  "crucifixo invertido":["Rear Delt Reverse Fly (Dumbbell)","Rear Delt Reverse Fly (Cable)","Rear Delt Reverse Fly (Machine)","Crucifixo Invertido (Cabo)","Crucifixo Invertido (Halter)"],
+  "crucifixo maquina":["Chest Fly (Machine)","Butterfly (Pec Deck)","Crucifixo (Máquina)"],
+  "crucifixo halter":["Chest Fly (Dumbbell)","Crucifixo (Halter)"],
+  "crucifixo":["Chest Fly (Dumbbell)","Chest Fly (Machine)","Butterfly (Pec Deck)","Crucifixo (Máquina)"],
+  "voador":["Butterfly (Pec Deck)","Chest Fly (Machine)","Crucifixo (Máquina)"],
+  "peck deck":["Butterfly (Pec Deck)","Chest Fly (Machine)"],
+  "crossover":["Cable Fly Crossovers","Crossover na Polia"],
+  "cross over":["Cable Fly Crossovers","Crossover na Polia"],
+  "flexao de braco":["Push Up","Flexão de Braço"],
+  "flexao":["Push Up","Flexão de Braço"],
+  // costas
+  "puxada alta":["Lat Pulldown (Cable)","Lat Pulldown (Machine)","Puxada Alta (Cabo)"],
+  "puxada frente":["Lat Pulldown (Cable)","Puxada Alta (Cabo)"],
+  "puxada neutra":["Lat Pulldown - Close Grip (Cable)","Lat Pulldown (Cable)","Puxada Neutra"],
+  "puxada supinada":["Reverse Grip Lat Pulldown (Cable)","Puxada Supinada"],
+  "puxada unilateral":["Single Arm Lat Pulldown","Puxada Unilateral diagonal"],
+  "puxada":["Lat Pulldown (Cable)","Lat Pulldown (Machine)","Puxada Alta (Cabo)"],
+  "barra fixa":["Pull Up","Barra Fixa"],
+  "remada curvada barra":["Bent Over Row (Barbell)","Remada Curvada (Barra)"],
+  "remada curvada halter":["Bent Over Row (Dumbbell)","Remada Curvada (Halter)"],
+  "remada curvada":["Bent Over Row (Barbell)","Bent Over Row (Dumbbell)","Remada Curvada (Barra)"],
+  "remada serrote":["Dumbbell Row","Remada Serrote (Halter)"],
+  "remada unilateral":["Dumbbell Row","Remada Serrote (Halter)"],
+  "remada sentada":["Seated Cable Row - V Grip (Cable)","Seated Cable Row - Bar Grip","Seated Row (Machine)","Remada Sentada com Pegada Aberta (Cabo)"],
+  "remada baixa":["Seated Cable Row - V Grip (Cable)","Seated Cable Row - Bar Grip","Seated Row (Machine)","Remada Baixa"],
+  "remada cavalinho":["T Bar Row","Remada Cavalinho"],
+  "remada t":["T Bar Row","Remada T"],
+  "remada meadows":["Meadows Row","Remada Meadows (Barra)"],
+  "remada maquina":["Seated Row (Machine)","Iso-Lateral Row (Machine)","Remada (Máquina)"],
+  "remada":["Bent Over Row (Barbell)","Seated Cable Row - V Grip (Cable)","Remada Curvada (Barra)"],
+  "pullover":["Pullover (Dumbbell)","Pullover"],
+  "pulldown":["Rope Straight Arm Pulldown","Lat Pulldown (Cable)"],
+  "encolhimento":["Shrug (Dumbbell)","Shrug (Barbell)","Encolhimento (Halter)"],
+  // ombros
+  "desenvolvimento arnold":["Arnold Press (Dumbbell)","Desenvolvimento Arnold (Halter)"],
+  "desenvolvimento com halteres":["Shoulder Press (Dumbbell)","Desenvolvimento Militar (Halter)","Desenvolvimento com Halteres"],
+  "desenvolvimento halteres":["Shoulder Press (Dumbbell)","Desenvolvimento Militar (Halter)"],
+  "desenvolvimento halter":["Shoulder Press (Dumbbell)","Desenvolvimento Militar (Halter)"],
+  "desenvolvimento barra":["Overhead Press (Barbell)","Standing Military Press (Barbell)","Desenvolvimento Militar (Barra)"],
+  "desenvolvimento militar":["Standing Military Press (Barbell)","Overhead Press (Barbell)","Shoulder Press (Dumbbell)","Desenvolvimento Militar (Halter)","Desenvolvimento Militar (Barra)"],
+  "desenvolvimento maquina":["Seated Shoulder Press (Machine)","Desenvolvimento (Máquina)"],
+  "desenvolvimento":["Shoulder Press (Dumbbell)","Overhead Press (Barbell)","Seated Shoulder Press (Machine)","Desenvolvimento Militar (Halter)"],
+  "elevacao lateral cabo":["Lateral Raise (Cable)","Elevação Lateral Unilateral (Cabo)"],
+  "elevacao lateral maquina":["Lateral Raise (Machine)","Elevação Lateral (Máquina)"],
+  "elevacao lateral":["Lateral Raise (Dumbbell)","Lateral Raise (Cable)","Elevação Lateral Sentado (Halter)"],
+  "elevacao frontal":["Front Raise (Dumbbell)","Front Raise (Barbell)","Front Raise (Cable)","Elevação Frontal C/ Arco"],
+  "face pull":["Face Pull"],
+  // biceps
+  "rosca direta barra":["Bicep Curl (Barbell)","Rosca Direta (Barra)"],
+  "rosca direta cabo":["Bicep Curl (Cable)","Rosca Direta (Cabo)"],
+  "rosca direta halter":["Bicep Curl (Dumbbell)","Rosca Direta (Halter)"],
+  "rosca direta":["Bicep Curl (Barbell)","Bicep Curl (Dumbbell)","Bicep Curl (Cable)","Rosca Direta (Cabo)"],
+  "rosca alternada":["Bicep Curl (Dumbbell)","Rosca Alternada (Halter)"],
+  "rosca simultanea":["Bicep Curl (Dumbbell)","Rosca Simultânea Halteres"],
+  "rosca martelo":["Hammer Curl (Dumbbell)","Hammer Curl (Cable)","Rosca Martelo (Halter)"],
+  "rosca scott":["Preacher Curl (Barbell)","Preacher Curl (Machine)","Rosca Scott (Máquina)"],
+  "rosca concentrada":["Concentration Curl","Rosca Concentrada"],
+  "rosca inclinada":["Incline Bicep Curl (Dumbbell)","Rosca Inclinada"],
+  "rosca":["Bicep Curl (Barbell)","Bicep Curl (Dumbbell)","Rosca Direta (Cabo)"],
+  // triceps
+  "triceps corda":["Triceps Rope Pushdown","Tríceps na Polia com Corda"],
+  "triceps polia":["Triceps Pushdown","Triceps Extension (Cable)","Tríceps na Polia com Corda"],
+  "triceps na polia":["Triceps Pushdown","Triceps Rope Pushdown","Tríceps na Polia com Corda"],
+  "triceps testa":["Skullcrusher (Barbell)","Skullcrusher (Dumbbell)","Tríceps Testa"],
+  "triceps frances":["Triceps Extension (Dumbbell)","Triceps Extension (Cable)","Tríceps Francês"],
+  "triceps coice":["Triceps Kickback (Dumbbell)","Tríceps Coice (Cabo)"],
+  "triceps mergulho":["Triceps Dip","Chest Dip","Mergulho"],
+  "triceps":["Triceps Rope Pushdown","Triceps Pushdown","Tríceps na Polia com Corda"],
+  "mergulho":["Chest Dip","Triceps Dip","Mergulho"],
+  // pernas
+  "agachamento hack":["Hack Squat (Machine)","Agachamento Hack (Máquina)"],
+  "agachamento smith":["Squat (Smith Machine)","Agachamento no Smith"],
+  "agachamento livre":["Squat (Barbell)","Agachamento Livre"],
+  "agachamento bulgaro":["Bulgarian Split Squat","Agachamento Búlgaro"],
+  "agachamento":["Squat (Barbell)","Squat (Smith Machine)","Agachamento Hack (Máquina)"],
+  "leg press 45":["Leg Press (Machine)","Leg Press 45º (Máquina)"],
+  "leg press":["Leg Press (Machine)","Leg Press 45º (Máquina)"],
+  "cadeira extensora":["Leg Extension (Machine)","Cadeira Extensora (Máquina)"],
+  "cadeira flexora":["Seated Leg Curl (Machine)","Cadeira Flexora (Máquina)"],
+  "mesa flexora":["Lying Leg Curl (Machine)","Mesa Flexora (Máquina)"],
+  "cadeira abdutora":["Hip Abduction (Machine)","Cadeira Abdutora (Máquina)"],
+  "cadeira adutora":["Hip Adduction (Machine)","Cadeira Adutora (Máquina)"],
+  "stiff barra":["Romanian Deadlift (Barbell)","Stiff (Barra)"],
+  "stiff halteres":["Romanian Deadlift (Dumbbell)","Stiff Halteres"],
+  "stiff halter":["Romanian Deadlift (Dumbbell)","Stiff Halteres"],
+  "stiff":["Romanian Deadlift (Barbell)","Romanian Deadlift (Dumbbell)","Stiff Halteres"],
+  "levantamento terra":["Deadlift (Barbell)","Levantamento Terra"],
+  "terra":["Deadlift (Barbell)","Levantamento Terra"],
+  "elevacao pelvica":["Hip Thrust (Barbell)","Hip Thrust (Machine)","Elevação Pélvica (Barra)"],
+  "hip thrust":["Hip Thrust (Barbell)","Hip Thrust (Machine)","Elevação Pélvica (Barra)"],
+  "afundo":["Lunge (Dumbbell)","Lunge","Afundo No Smith"],
+  "passada":["Lunge (Dumbbell)","Lunge","Passada"],
+  "panturrilha sentado":["Seated Calf Raise","Panturrilha Sentado"],
+  "panturrilha sentada":["Seated Calf Raise","Panturrilha Sentada"],
+  "panturrilha em pe":["Standing Calf Raise","Calf Extension (Machine)","Panturrilha em Pé (Máquina)"],
+  "panturrilha leg press":["Calf Extension (Machine)","Panturrilha no Leg Press"],
+  "panturrilha":["Standing Calf Raise","Seated Calf Raise","Panturrilha em Pé (Máquina)"],
+  // core
+  "abdominal maquina":["Crunch (Machine)","Abdominal (Máquina)"],
+  "abdominal cabo":["Cable Crunch","Abdominal no Cabo"],
+  "abdominal":["Crunch","Crunch (Machine)","Abdominal (Máquina)"],
+  "prancha":["Plank","Prancha"],
+  // EN coach names -> official titles (PT fallback for mock/PT catalogs)
+  "bench press":["Bench Press (Barbell)","Bench Press (Dumbbell)","Supino Reto (Halter)"],
+  "incline bench press":["Incline Bench Press (Barbell)","Incline Bench Press (Dumbbell)","Supino Inclinado (Halter)"],
+  "lat pulldown":["Lat Pulldown (Cable)","Lat Pulldown (Machine)","Puxada Alta (Cabo)"],
+  "hammer curl":["Hammer Curl (Dumbbell)","Rosca Martelo (Halter)"],
+  "lateral raise":["Lateral Raise (Dumbbell)","Elevação Lateral Sentado (Halter)"],
+  "dumbbell shoulder press":["Shoulder Press (Dumbbell)","Desenvolvimento Militar (Halter)"],
+  "shoulder press":["Shoulder Press (Dumbbell)","Overhead Press (Barbell)","Desenvolvimento Militar (Halter)"],
+  "overhead press":["Overhead Press (Barbell)","Desenvolvimento Militar (Barra)"],
 };
 
 const STRINGS = {
-  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy.",oauth_error:"Estado/código OAuth inválido. Tente conectar novamente.",file_too_large:"Arquivo maior que 2 MB.",copy_failed:"Não foi possível copiar automaticamente — selecione o texto e copie manualmente.",generic_error:"Algo deu errado ao falar com o Hevy. Tente novamente em instantes.",empty_approve:"Nenhum exercício válido para aprovar. Volte e confira a prévia.",csrf_error:"Sessão expirada ou formulário inválido. Volte ao início e tente novamente.",not_found:"Página não encontrada.",search_exercise:"Buscar outro exercício no catálogo…",create_new:"Criar novo exercício",create_scope_error:"Para criar um exercício novo, reconecte o Hevy concedendo a permissão de criar exercícios (modify-exercise). Depois refaça a prévia.",reconnect:"Reconectar com o Hevy",created_exercise:"Exercício criado",folder_label:"Pasta da rotina",folder_none:"Sem pasta (My Routines)",folder_new:"Criar nova pasta…",folder_new_placeholder:"Nome da nova pasta",sets_label:"Séries",reps_label:"Reps",rest_label:"Descanso",clear_search:"Limpar busca",no_results:"Nenhum exercício encontrado"},
-  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy.",oauth_error:"Invalid OAuth state/code. Please try connecting again.",file_too_large:"File is larger than 2 MB.",copy_failed:"Automatic copy failed — select the text and copy it manually.",generic_error:"Something went wrong talking to Hevy. Please try again shortly.",empty_approve:"No valid exercises to approve. Go back and review the preview.",csrf_error:"Session expired or invalid form. Go back to the start and try again.",not_found:"Page not found.",search_exercise:"Search the catalog for another exercise…",create_new:"Create new exercise",create_scope_error:"To create a new exercise, reconnect Hevy granting the create-exercise permission (modify-exercise). Then rebuild the preview.",reconnect:"Reconnect with Hevy",created_exercise:"Exercise created",folder_label:"Routine folder",folder_none:"No folder (My Routines)",folder_new:"Create new folder…",folder_new_placeholder:"New folder name",sets_label:"Sets",reps_label:"Reps",rest_label:"Rest",clear_search:"Clear search",no_results:"No exercises found"},
+  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy.",oauth_error:"Estado/código OAuth inválido. Tente conectar novamente.",file_too_large:"Arquivo maior que 2 MB.",copy_failed:"Não foi possível copiar automaticamente — selecione o texto e copie manualmente.",generic_error:"Algo deu errado ao falar com o Hevy. Tente novamente em instantes.",empty_approve:"Nenhum exercício válido para aprovar. Volte e confira a prévia.",csrf_error:"Sessão expirada ou formulário inválido. Volte ao início e tente novamente.",not_found:"Página não encontrada.",search_exercise:"Buscar outro exercício no catálogo…",create_new:"Criar exercício personalizado",custom_badge:"personalizado",no_match:"⚠ Sem match no catálogo — escolha um exercício ou crie um personalizado",unresolved:"Falta escolher o exercício de: ",create_scope_error:"Para criar um exercício novo, reconecte o Hevy concedendo a permissão de criar exercícios (modify-exercise). Depois refaça a prévia.",reconnect:"Reconectar com o Hevy",created_exercise:"Exercício criado",folder_label:"Pasta da rotina",folder_none:"Sem pasta (My Routines)",folder_new:"Criar nova pasta…",folder_new_placeholder:"Nome da nova pasta",sets_label:"Séries",reps_label:"Reps",rest_label:"Descanso",clear_search:"Limpar busca",no_results:"Nenhum exercício encontrado"},
+  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy.",oauth_error:"Invalid OAuth state/code. Please try connecting again.",file_too_large:"File is larger than 2 MB.",copy_failed:"Automatic copy failed — select the text and copy it manually.",generic_error:"Something went wrong talking to Hevy. Please try again shortly.",empty_approve:"No valid exercises to approve. Go back and review the preview.",csrf_error:"Session expired or invalid form. Go back to the start and try again.",not_found:"Page not found.",search_exercise:"Search the catalog for another exercise…",create_new:"Create custom exercise",custom_badge:"custom",no_match:"⚠ No catalog match — pick an exercise or create a custom one",unresolved:"Pick an exercise for: ",create_scope_error:"To create a new exercise, reconnect Hevy granting the create-exercise permission (modify-exercise). Then rebuild the preview.",reconnect:"Reconnect with Hevy",created_exercise:"Exercise created",folder_label:"Routine folder",folder_none:"No folder (My Routines)",folder_new:"Create new folder…",folder_new_placeholder:"New folder name",sets_label:"Sets",reps_label:"Reps",rest_label:"Rest",clear_search:"Clear search",no_results:"No exercises found"},
 };
 const t=(lang,k)=>(STRINGS[lang]||STRINGS.en)[k]||STRINGS.en[k]||k;
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -94,31 +200,71 @@ function similarity(a,b){
       dp[j]=Math.min(dp[j]+1,dp[j-1]+1,prev+(a[i-1]===b[j-1]?0:1)); prev=tmp; } }
   return 1-dp[b.length]/Math.max(a.length,b.length);
 }
-export function matchExercise(rawName,catalogTitles){
+// PT equipment/position words -> EN, so fuzzy scoring can bridge
+// "supino inclinado halter" vs "Incline Bench Press (Dumbbell)" even
+// when no alias covers the exact phrasing.
+const TOKEN_EN = {halter:"dumbbell",halteres:"dumbbell",barra:"barbell",maquina:"machine",
+  cabo:"cable",polia:"cable",sentado:"seated",sentada:"seated",inclinado:"incline",
+  inclinada:"incline",declinado:"decline",unilateral:"single arm",reto:"flat",
+  curvada:"bent over",lateral:"lateral",frontal:"front",invertido:"reverse",
+  invertida:"reverse",pelvica:"hip thrust",maquinas:"machine"};
+const translateTokens = norm => norm.split(" ").map(w=>TOKEN_EN[w]||w).join(" ");
+
+// catalog: [{id,title,is_custom}] (plain title strings also accepted).
+// Official templates (is_custom falsy) always win over the user's custom
+// exercises at equal evidence — that is what keeps routines from being
+// built out of "personalizados" when an official equivalent exists.
+export function matchExercise(rawName,catalog){
+  const entries=(catalog||[]).map(c=>typeof c==="string"?{title:c,is_custom:false}:c);
   const norm=normalize(rawName);
   for(const alias of Object.keys(ALIASES).sort((x,y)=>y.length-x.length)){
     if(norm===alias||norm.startsWith(alias+" ")){
-      for(const target of [].concat(ALIASES[alias]))
-        if(catalogTitles.includes(target)) return {match:target,confidence:0.97,via:"alias",alternatives:[]};
+      for(const target of [].concat(ALIASES[alias])){
+        const hit=entries.find(e=>e.title===target&&!e.is_custom)
+               || entries.find(e=>e.title===target);
+        if(hit) return {match:hit.title,confidence:0.97,via:"alias",is_custom:!!hit.is_custom,alternatives:[]};
+      }
     }
   }
-  for(const cand of catalogTitles)
-    if(normalize(cand)===norm) return {match:cand,confidence:0.99,via:"exact",alternatives:[]};
-  const scored=catalogTitles.map(c=>[similarity(norm,normalize(c)),c]).sort((x,y)=>y[0]-x[0]);
-  const [bestScore,best]=scored[0]||[0,null];
-  return {match:bestScore>=0.55?best:null,confidence:Math.round(bestScore*100)/100,via:"fuzzy",
-    alternatives:scored.slice(0,3).map(([s,c])=>({name:c,confidence:Math.round(s*100)/100}))};
+  const exact=entries.filter(e=>normalize(e.title)===norm)
+    .sort((a,b)=>(a.is_custom?1:0)-(b.is_custom?1:0))[0];
+  if(exact) return {match:exact.title,confidence:0.99,via:"exact",is_custom:!!exact.is_custom,alternatives:[]};
+  const translated=translateTokens(norm);
+  const scored=entries.map(e=>{
+      const raw=Math.max(similarity(norm,normalize(e.title)),
+                         similarity(translated,normalize(e.title)));
+      return {e,raw,rank:raw+(e.is_custom?0:0.03)};
+    }).sort((x,y)=>y.rank-x.rank);
+  const best=scored[0];
+  const alt=scored.slice(0,3).map(({e,raw})=>({name:e.title,is_custom:!!e.is_custom,
+    confidence:Math.round(raw*100)/100}));
+  if(!best||best.raw<0.55)
+    return {match:null,confidence:Math.round((best?.raw||0)*100)/100,via:"fuzzy",is_custom:false,alternatives:alt};
+  return {match:best.e.title,confidence:Math.round(best.raw*100)/100,via:"fuzzy",
+    is_custom:!!best.e.is_custom,alternatives:alt};
 }
 export function buildPreview(text,catalog){
-  const byTitle=new Map(); for(const c of catalog) if(!byTitle.has(c.title)) byTitle.set(c.title,c);
-  const parsed=parseCoachText(text); const titles=catalog.map(c=>c.title);
+  const byTitle=new Map();
+  for(const c of catalog){
+    const prev=byTitle.get(c.title);
+    if(!prev||(prev.is_custom&&!c.is_custom)) byTitle.set(c.title,c);
+  }
+  const parsed=parseCoachText(text);
   for(const ex of parsed.exercises){
-    Object.assign(ex,matchExercise(ex.raw_name,titles));
+    Object.assign(ex,matchExercise(ex.raw_name,catalog));
     ex.exercise_template_id=byTitle.get(ex.match||"")?.id||null;
     ex.alternatives=(ex.alternatives||[]).map(a=>({...a,exercise_template_id:byTitle.get(a.name)?.id||null}));
     ex.needs_check=ex.confidence<0.8||!ex.exercise_template_id;
   }
   return parsed;
+}
+// Reverse alias index: PT keywords that should find a catalog title in
+// manual search (typing "supino" must surface "Bench Press (Barbell)").
+export function catalogKeywords(title){
+  const words=[];
+  for(const [alias,targets] of Object.entries(ALIASES))
+    if([].concat(targets).includes(title)) words.push(alias);
+  return words.join(" ");
 }
 export function buildRoutinePayload(title,exercises,folderId=null){
   const out=[];
@@ -477,12 +623,16 @@ export default {
         if(!preview.exercises.length)
           return respond(page(lang,`<p class='warn'>${esc(t(lang,"no_exercises"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`));
         const rows=preview.exercises.map((ex,i)=>{
-          const cands=[...(ex.match?[{name:ex.match,exercise_template_id:ex.exercise_template_id,confidence:ex.confidence}]:[]),...ex.alternatives];
+          const cands=[...(ex.match?[{name:ex.match,exercise_template_id:ex.exercise_template_id,confidence:ex.confidence,is_custom:ex.is_custom}]:[]),...ex.alternatives];
           const seen=new Set(),opts=[];
+          // No reasonable match: never auto-pick a weak fuzzy guess (it used
+          // to silently become a custom/wrong exercise). Force an explicit
+          // choice: search the catalog or create a custom exercise.
+          if(!ex.match) opts.push(`<option value='' selected>${esc(t(lang,"no_match"))}</option>`);
           for(const cand of cands){
             if(seen.has(cand.name)||!cand.exercise_template_id) continue;
             seen.add(cand.name);
-            opts.push(`<option value='${esc(cand.exercise_template_id)}|${esc(cand.name)}'${cand.name===ex.match?" selected":""}>${esc(cand.name)} (${Math.round(cand.confidence*100)}%)</option>`);
+            opts.push(`<option value='${esc(cand.exercise_template_id)}|${esc(cand.name)}'${cand.name===ex.match?" selected":""}>${esc(cand.name)} (${Math.round(cand.confidence*100)}%)${cand.is_custom?" · "+esc(t(lang,"custom_badge")):""}</option>`);
           }
           const warn=ex.needs_check?` <span class='warn'>⚠ ${esc(t(lang,"low_conf"))}</span>`:"";
           return `<article class='preview-row'>
@@ -497,6 +647,7 @@ export default {
               <div class='rx-field'><label for='rest_${i}'>${esc(t(lang,"rest_label"))}</label><input id='rest_${i}' name='rest_${i}' value='${ex.rest_seconds??""}' inputmode='numeric'></div>
             </div>
             <input type='hidden' name='notes_${i}' value='${esc(ex.notes||"")}'>
+            <input type='hidden' name='raw_${i}' value='${esc(ex.raw_name)}'>
           </article>`;
         }).join("");
         return respond(page(lang,`<h2>${esc(t(lang,"preview_title"))}</h2>
@@ -509,7 +660,7 @@ export default {
           <input type='hidden' name='count' value='${preview.exercises.length}'>
           <div class='preview-list'><div class='preview-head' aria-hidden='true'><span>${esc(t(lang,"col_coach"))}</span><span>${esc(t(lang,"col_match"))}</span><span style='text-align:center'>${esc(t(lang,"col_conf"))}</span><span>${esc(t(lang,"col_sets"))} · ${esc(t(lang,"col_rest"))}</span></div>${rows}</div>
           <p><button>${esc(t(lang,"approve_btn"))}</button></p></form>
-          <script id='catalog-data' type='application/json'>${JSON.stringify(catalog.map(x=>({id:x.id,title:x.title,meta:[x.equipment||x.equipment_category,x.primary_muscle_group||x.muscle_group].filter(Boolean).map(v=>String(v).replace(/_/g,' ')).join(' · ')}))).replace(/</g,"\\u003c")}</script>
+          <script id='catalog-data' type='application/json'>${JSON.stringify(catalog.map(x=>({id:x.id,title:x.title,custom:!!x.is_custom,kw:catalogKeywords(x.title),meta:[x.equipment||x.equipment_category,x.primary_muscle_group||x.muscle_group,x.is_custom?t(lang,"custom_badge"):null].filter(Boolean).map(v=>String(v).replace(/_/g,' ')).join(' · ')}))).replace(/</g,"\\u003c")}</script>
           <script>
           const CATALOG=JSON.parse(document.getElementById('catalog-data').textContent);
           const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
@@ -536,9 +687,10 @@ export default {
               const q=norm(inp.value.trim());box.innerHTML='';items=[];active=-1;
               clear.hidden=!inp.value;
               if(q.length<2){close();return;}
-              const found=CATALOG.map(x=>({x,n:norm(x.title)}))
-                .filter(o=>o.n.includes(q))
-                .sort((a,b)=>(a.n.startsWith(q)?0:1)-(b.n.startsWith(q)?0:1)||a.x.title.localeCompare(b.x.title))
+              const found=CATALOG.map(x=>({x,n:norm(x.title),kw:norm(x.kw||'')}))
+                .filter(o=>o.n.includes(q)||o.kw.includes(q))
+                .sort((a,b)=>((a.n.startsWith(q)||a.kw.startsWith(q))?0:1)-((b.n.startsWith(q)||b.kw.startsWith(q))?0:1)
+                  ||(a.x.custom?1:0)-(b.x.custom?1:0)||a.x.title.localeCompare(b.x.title))
                 .slice(0,12).map(o=>o.x);
               if(!found.length){const d=document.createElement('div');d.className='ex-empty';d.textContent=NO_RESULTS;box.appendChild(d);}
               found.forEach(x=>{
@@ -581,15 +733,16 @@ export default {
       if(url.pathname==="/approve"&&request.method==="POST"){
         const form=await request.formData();
         if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),403);
-        const count=Math.min(100,Math.max(0,+form.get("count")||0)), approved=[];
+        const count=Math.min(100,Math.max(0,+form.get("count")||0)), approved=[], unresolved=[];
         for(let i=0;i<count;i++){
           const [tid,...rest]=String(form.get(`ex_${i}`)||"").split("|");
-          if(!tid) continue;
+          if(!tid){ unresolved.push(String(form.get(`raw_${i}`)||`#${i+1}`)); continue; }
           approved.push({exercise_template_id:tid,match:rest.join("|"),
             sets:Math.min(20,Math.max(1,+form.get(`sets_${i}`)||1)),reps:String(form.get(`reps_${i}`)||""),
             rest_seconds:form.get(`rest_${i}`)?Math.min(3600,Math.max(0,+form.get(`rest_${i}`)||0)):null,
             notes:String(form.get(`notes_${i}`)||"")||null});
         }
+        if(unresolved.length) return respond(page(lang,`<p class='warn'>${esc(t(lang,"unresolved"))}${esc(unresolved.join(", "))}. ${esc(t(lang,"no_match"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),400);
         if(!approved.length) return respond(page(lang,`<p class='warn'>${esc(t(lang,"empty_approve"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),400);
         const toCreate=approved.filter(a=>a.exercise_template_id==="create");
         if(toCreate.length&&!c.mockMode&&session.tokens){
