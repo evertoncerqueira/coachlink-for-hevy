@@ -44,5 +44,5 @@ export function buildWorkoutReport(workouts, days, now = new Date()) {
   lines.push("", "TREINOS REGISTRADOS");
   for (const w of sorted) lines.push(`• ${dateBR(w.start_time)} — ${w.title || "Treino"}${w.end_time ? ` (${Math.max(0,Math.round((Date.parse(w.end_time)-Date.parse(w.start_time))/60000))} min)` : ""}`);
   lines.push("", "Relatório gerado pelo CoachLink a partir dos registros do Hevy.");
-  return { text: lines.join("\\n"), summary: { sessions: cur.sessions, sets: cur.sets, volume: cur.volume, exercises: entries.length } };
+  return { text: lines.join("\n"), summary: { sessions: cur.sessions, sets: cur.sets, volume: cur.volume, exercises: entries.length } };
 }
