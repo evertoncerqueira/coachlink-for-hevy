@@ -110,9 +110,13 @@ test("preview offers manual catalog search + create option; approve dry-run keep
   assert.match(await approve.text(), /new-exercise:Meu Exercício Novo/);
 });
 
-test("auth/login extra=modify-exercise adds scope", async () => {
-  const login = await req("/auth/login?extra=modify-exercise");
-  assert.match(decodeURIComponent(login.headers.get("Location")), /modify-exercise/);
+test("auth/login requests portal scopes incl. modify-exercise, no read-exercise/dup", async () => {
+  for (const path of ["/auth/login", "/auth/login?extra=modify-exercise"]) {
+    const login = await req(path);
+    const scope = new URL(login.headers.get("Location")).searchParams.get("scope");
+    assert.deepEqual(scope.split(" ").sort(),
+      ["modify-exercise", "modify-routine", "read-routine", "read-workout"]);
+  }
 });
 
 test("routine folder selector + payload folder_id", async () => {

@@ -54,7 +54,7 @@ function cfg(env){
     authorizeUrl: env.HEVY_AUTHORIZE_URL||"https://hevy.com/oauth/authorize",
     tokenUrl: env.HEVY_TOKEN_URL||"https://hevy.com/api/token",
     apiBase:(env.HEVY_API_BASE||"https://api.hevyapp.com").replace(/\/$/,""),
-    scopes: env.HEVY_SCOPES||"read-workout read-routine modify-routine read-exercise",
+    scopes: env.HEVY_SCOPES||"read-workout read-routine modify-routine modify-exercise",
     mockMode: !["0","false","False"].includes(env.COACHLINK_MOCK_MODE??"1"),
     sessionSecret: env.COACHLINK_SESSION_SECRET||env.HEVY_CLIENT_SECRET||"",
   };
