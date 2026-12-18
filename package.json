@@ -1,7 +1,7 @@
 {
   "name": "coachlink-for-hevy",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
+    "test": "node --test test/worker.test.mjs",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail"
   },

@@ -1,0 +1,56 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import worker, { parseCoachText, buildPreview, buildRoutinePayload } from "../src/index.ts";
+
+const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only" };
+const req = (path, init) => worker.fetch(new Request("https://coachlink.evertonlima.net" + path, init), ENV);
+
+test("parser extracts sets/reps/rest PT+EN", () => {
+  const p = parseCoachText("Treino A\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12");
+  assert.equal(p.title, "Treino A");
+  assert.equal(p.exercises.length, 2);
+  assert.deepEqual([p.exercises[0].sets, p.exercises[0].reps, p.exercises[0].rest_seconds], [3, "8-12", 60]);
+});
+
+test("preview matches alias with high confidence", () => {
+  const catalog = [{ id: "mock-1", title: "Supino Inclinado (Halter)" }];
+  const prev = buildPreview("Push\nSupino inclinado 3x10", catalog);
+  assert.equal(prev.exercises[0].match, "Supino Inclinado (Halter)");
+  assert.equal(prev.exercises[0].exercise_template_id, "mock-1");
+  assert.equal(prev.exercises[0].needs_check, false);
+});
+
+test("routine payload shape", () => {
+  const payload = buildRoutinePayload("Treino A", [
+    { exercise_template_id: "x1", sets: 3, reps: "8-12", rest_seconds: 60, notes: null },
+  ]);
+  assert.equal(payload.routine.exercises[0].sets.length, 3);
+  assert.deepEqual(payload.routine.exercises[0].sets[0].rep_range, { start: 8, end: 12 });
+  assert.equal(payload.routine.folder_id, null);
+});
+
+test("healthz + home + webhook + oauth redirect", async () => {
+  const h = await (await req("/healthz")).json();
+  assert.equal(h.ok, true); assert.equal(h.mock_mode, true); assert.equal(h.oauth_ready, false);
+  const home = await req("/");
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /CoachLink/);
+  const wh = await req("/hevy-webhook", { method: "POST", body: JSON.stringify({ workout_id: "w1" }),
+    headers: { "Content-Type": "application/json" } });
+  assert.deepEqual(await wh.json(), { ok: true, duplicate: false, workout_id: "w1" });
+  const login = await req("/auth/login");
+  assert.equal(login.status, 302);
+  assert.match(login.headers.get("Location"), /^https:\/\/hevy\.com\/oauth\/authorize\?/);
+  assert.match(login.headers.get("Location"), /redirect_uri=https%3A%2F%2Fcoachlink\.evertonlima\.net%2Foauth%2Fcallback/);
+});
+
+test("preview -> approve dry-run in mock mode", async () => {
+  const body = new URLSearchParams({ text: "Treino A\nSupino inclinado 3x8-12 descanso 60s" });
+  const prev = await req("/preview", { method: "POST", body });
+  assert.equal(prev.status, 200);
+  assert.match(await prev.text(), /Supino Inclinado \(Halter\)/);
+  const approve = await req("/approve", { method: "POST", body: new URLSearchParams({
+    title: "Treino A", count: "1", ex_0: "mock-032|Supino Inclinado (Halter)",
+    sets_0: "3", reps_0: "8-12", rest_0: "60", notes_0: "" }) });
+  assert.match(await approve.text(), /Dry-run/);
+});

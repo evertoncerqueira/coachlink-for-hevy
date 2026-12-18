@@ -46,7 +46,7 @@ No Cloudflare Dashboard:
 1. Acesse Workers & Pages e crie uma aplicação Worker conectada ao Git.
 2. Selecione este repositório e a branch `master`.
 3. Configure o comando de deploy como `npx wrangler deploy`.
-4. Não é necessário comando de build para o placeholder atual.
+4. Não é necessário comando de build (Worker zero-dependências).
 5. Confirme que o projeto está usando o arquivo `wrangler.jsonc` deste repositório.
 
 Cada push na branch `master` dispara um deploy.
@@ -59,6 +59,7 @@ Configure no painel do Worker, em Settings > Variables and Secrets, como **Secre
 - `HEVY_CLIENT_SECRET`
 - `HEVY_REDIRECT_URI`
 - `HEVY_WEBHOOK_SECRET`
+- `COACHLINK_SESSION_SECRET` (string aleatória longa, criptografa o cookie de sessão)
 
 Ou via Wrangler, individualmente:
 
@@ -77,18 +78,25 @@ https://coachlink.evertonlima.net/oauth/callback
 
 Nunca coloque secrets em `wrangler.jsonc`, no código, em commits, issues ou logs.
 
-## Estado do placeholder
+## Estado atual (app v0.2, mock ligado)
 
-- `GET /`: página “CoachLink for Hevy — em construção”.
-- `GET /oauth/callback`: retorna HTTP 200 JSON de placeholder. Ainda não valida `state` nem troca o authorization code.
-- `POST /hevy-webhook`: retorna HTTP 200 JSON de placeholder. Ainda não valida assinatura/segredo nem processa eventos.
-- Demais caminhos/métodos: HTTP 404 JSON.
-
-**Atenção:** os endpoints 200 servem apenas para testar domínio e roteamento. Não use o OAuth nem o webhook em produção até implementar validação de state, troca segura do code, verificação de autenticidade do webhook e proteção contra replay.
+- `GET /`: home bilíngue PT/EN — colar o treino do coach, preview aprovável.
+- `GET /auth/login`: inicia o OAuth do Hevy (state anti-CSRF).
+- `GET /oauth/callback`: valida `state`, troca o code por tokens (refresh automático).
+- `POST /preview` / `POST /approve`: estrutura o texto, casa exercícios com o
+  catálogo (confiança + alternativas) e, aprovado, cria a rotina no Hevy.
+- `POST /hevy-webhook`: valida HMAC se `HEVY_WEBHOOK_SECRET` estiver setado,
+  idempotente por workout id.
+- `GET /healthz`: `{"ok":true,"mock_mode":true,"oauth_ready":...}`.
+- Sessão em cookie AES-GCM HttpOnly; token nunca vai pro cliente em claro.
+- `COACHLINK_MOCK_MODE=1` (vars no `wrangler.jsonc`): dry-run — aprovar mostra
+  o payload exato e **não escreve** no Hevy. Virar pra `0` + redeploy depois
+  de testar o OAuth ponta a ponta. Detalhes em `DEPLOY.md`.
+- Testes: `npm test` (5/5).
 
 ## Próximas etapas
 
-1. Conectar o repositório ao Cloudflare Workers Builds.
-2. Configurar o domínio personalizado e validar TLS.
-3. Cadastrar os secrets de produção.
-4. Implementar OAuth e verificação de webhook do Hevy.
+1. Testar OAuth + preview + approve (mock) na conta do Everton.
+2. Desligar o mock e criar a primeira rotina real.
+3. Pedir a review da integração no Developer Portal (destrava >10 contas).
+4. Relatório pro coach via webhook + sticker pós-treino.
