@@ -8,7 +8,7 @@ function splitTableLine(line, delimiter) {
     const ch = line[i];
     if (delimiter === "|" && ch === "\\") { cell += line[++i] || ""; continue; }
     if (ch === '"') { if (quoted && line[i + 1] === '"') { cell += '"'; i++; } else quoted = !quoted; }
-    else if (ch === delimiter && !quoted) cells.push(cell.trim());
+    else if (ch === delimiter && !quoted) cells.push(cell.trim().replace(/^\\*\\*(.*)\\*\\*$/,"$1").replace(/^\\*(.*)\\*$/,"$1").replace(/^\x60(.*)\x60$/,"$1"));
     else cell += ch;
   }
   cells.push(cell.trim());
