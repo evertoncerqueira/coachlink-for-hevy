@@ -305,8 +305,8 @@ export default {
           <p>${esc(t(lang,"tagline"))} · <a href='/?lang=pt'>PT</a> | <a href='/?lang=en'>EN</a></p>
           <form method='post' action='/preview' enctype='multipart/form-data'><label>${esc(t(lang,"paste_label"))}</label>
           <textarea name='text' rows='10' placeholder="${esc(t(lang,"paste_placeholder"))}"></textarea>
-          <label for='workout-file'>Importar planilha CSV/TSV</label><input id='workout-file' type='file' name='file' accept='.csv,.tsv,.txt'><p class='small'>Exporte do Excel ou Google Sheets como CSV UTF-8. A importação usa regras, sem IA.</p><p><button>${esc(t(lang,"preview_btn"))}</button></p></form>`));
-      }
+          <label for='week'>Semana da prescrição (se houver tabela semanal)</label><select id='week' name='week'><option value='1'>Semana 1</option><option value='2'>Semana 2</option><option value='3'>Semana 3</option><option value='4'>Semana 4</option><option value='5'>Semana 5</option><option value='6'>Semana 6</option></select><p class='small'>Cole tabelas copiadas do WhatsApp/Antifofista e escolha a semana que deseja criar no Hevy. Importação sem IA.</p>
+          <label for='workout-file'>Ou importar planilha CSV/TSV</label><input id='workout-file' type='file' name='file' accept='.csv,.tsv,.txt'><p><button>${esc(t(lang,"preview_btn"))}</button></p></form><p><a href='/report'>Gerar relatório para meu treinador</a></p>`));      }
 
       if(url.pathname==="/preview"&&request.method==="POST"){
         const form=await request.formData();
