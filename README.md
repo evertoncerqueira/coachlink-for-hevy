@@ -53,12 +53,11 @@ Cada push na branch `master` dispara um deploy.
 
 ## Secrets de produção
 
-Configure no painel do Worker, em Settings > Variables and Secrets, como **Secret** (não como variável pública):
+Configure no painel do Worker, em Settings > Variables and Secrets:
 
 - `HEVY_CLIENT_ID`
 - `HEVY_CLIENT_SECRET`
-- `HEVY_REDIRECT_URI`
-- `HEVY_WEBHOOK_SECRET`
+- `HEVY_REDIRECT_URI` (texto, não é credencial)
 - `COACHLINK_SESSION_SECRET` (string aleatória longa, criptografa o cookie de sessão)
 
 Ou via Wrangler, individualmente:
@@ -67,7 +66,6 @@ Ou via Wrangler, individualmente:
 npx wrangler secret put HEVY_CLIENT_ID
 npx wrangler secret put HEVY_CLIENT_SECRET
 npx wrangler secret put HEVY_REDIRECT_URI
-npx wrangler secret put HEVY_WEBHOOK_SECRET
 ```
 
 Valor esperado para `HEVY_REDIRECT_URI`:
