@@ -47,7 +47,6 @@ function cfg(env){
     tokenUrl: env.HEVY_TOKEN_URL||"https://hevy.com/api/token",
     apiBase:(env.HEVY_API_BASE||"https://api.hevyapp.com").replace(/\/$/,""),
     scopes: env.HEVY_SCOPES||"read-workout read-routine modify-routine read-exercise",
-    webhookSecret: env.HEVY_WEBHOOK_SECRET||"",
     mockMode: !["0","false","False"].includes(env.COACHLINK_MOCK_MODE??"1"),
     sessionSecret: env.COACHLINK_SESSION_SECRET||env.HEVY_CLIENT_SECRET||"",
   };
@@ -264,20 +263,21 @@ export default {
 
       if(url.pathname==="/hevy-webhook"&&request.method==="POST"){
         const raw=await request.text();
-        if(c.webhookSecret){
-          const sig=(request.headers.get("X-Hevy-Signature")||request.headers.get("X-Signature")||"").replace(/^sha256=/,"");
-          const key=await crypto.subtle.importKey("raw",enc.encode(c.webhookSecret),
-            {name:"HMAC",hash:"SHA-256"},false,["sign"]);
-          const mac=await crypto.subtle.sign("HMAC",key,enc.encode(raw));
-          const expected=[...new Uint8Array(mac)].map(b=>b.toString(16).padStart(2,"0")).join("");
-          if(sig!==expected) return json({ok:false},401);
-        }
-        let event={}; try{ event=JSON.parse(raw||"{}"); }catch{ /* ignore */ }
-        const wid=String(event.workout_id||event.id||"");
-        const duplicate=wid?WEBHOOK_SEEN.has(wid):false;
-        if(wid) WEBHOOK_SEEN.add(wid);
-        // TODO(next milestone): fetch workout, build coach report + sticker.
-        return json({ok:true,duplicate,workout_id:wid||null});
+        if(!c.clientSecret) return json({ok:false,error:"webhook_not_configured"},503);
+        const signature=request.headers.get("Hevy-Signature")||"";
+        const received=signature.replace(/^sha256=/,"").toLowerCase();
+        const key=await crypto.subtle.importKey("raw",enc.encode(c.clientSecret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+        const mac=await crypto.subtle.sign("HMAC",key,enc.encode(raw));
+        const expected=[...new Uint8Array(mac)].map(b=>b.toString(16).padStart(2,"0")).join("");
+        let mismatch=received.length^expected.length;
+        for(let i=0;i<Math.max(received.length,expected.length);i++) mismatch|=(received.charCodeAt(i)||0)^(expected.charCodeAt(i)||0);
+        if(mismatch!==0) return json({ok:false,error:"invalid_signature"},401);
+        let event; try{event=JSON.parse(raw);}catch{return json({ok:false,error:"invalid_json"},400);}
+        const wid=String(event.workoutId||""); const uid=String(event.userId||"");
+        if(event.type!=="workout.created"||!wid||!uid) return json({ok:false,error:"invalid_event"},400);
+        const duplicate=WEBHOOK_SEEN.has(wid); WEBHOOK_SEEN.add(wid);
+        // Acknowledgement only; processing needs a persistent userId -> OAuth token store.
+        return json({ok:true,duplicate,workout_id:wid,user_id:uid});
       }
 
       if(url.pathname==="/"&&request.method==="GET"){
