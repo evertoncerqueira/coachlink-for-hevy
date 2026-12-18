@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "coachlink-for-hevy",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-18",
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "coachlink.evertonlima.net",
+      "custom_domain": true
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
