@@ -6,7 +6,7 @@ function splitTableLine(line, delimiter) {
   let cells = [], cell = "", quoted = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
-    if (delimiter === "|" && ch === "\") { cell += line[++i] || ""; continue; }
+    if (delimiter === "|" && ch === "\\") { cell += line[++i] || ""; continue; }
     if (ch === '"') { if (quoted && line[i + 1] === '"') { cell += '"'; i++; } else quoted = !quoted; }
     else if (ch === delimiter && !quoted) cells.push(cell.trim());
     else cell += ch;
