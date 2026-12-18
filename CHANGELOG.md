@@ -5,7 +5,7 @@ All notable project changes are documented here. This project is under active de
 ## Unreleased
 
 ### Added
-- Manual catalog search in the preview (accent-insensitive autocomplete over the loaded Hevy catalog) plus "create new exercise" via `POST /v1/exercise_templates` (scope `modify-exercise`, requested on reconnect; requires the scope enabled in the Hevy developer portal). Shoulder-press aliases: "desenvolvimento com halteres/militar" and EN equivalents now match Desenvolvimento Militar (Halter) / Shoulder Press (Dumbbell).
+- Manual catalog search in the preview (accent-insensitive autocomplete over the loaded Hevy catalog) plus "create new exercise" via `POST /v1/exercise_templates` (scope `modify-exercise`, requested on reconnect; requires the scope enabled in the Hevy developer portal). Routine folder selector in the preview (existing folders via `GET /v1/routine_folders`, no-folder/My Routines default, or create a new folder via `POST /v1/routine_folders`; covered by the existing read-routine/modify-routine scopes). Shoulder-press aliases: "desenvolvimento com halteres/militar" and EN equivalents now match Desenvolvimento Militar (Halter) / Shoulder Press (Dumbbell).
 - English-first locale and EN / PT-BR language selector (PR #2, merged).
 - Localized generated report body (PR #3, merged).
 - Final-review fixes (PR #4, merged and deployed 2026-12-18): no-webfont flicker fix, Markdown weekly-table cell parsing, CSRF protection on POST forms, localized spreadsheet/OAuth errors, report fetching the previous comparison period, copy-to-clipboard fallback.

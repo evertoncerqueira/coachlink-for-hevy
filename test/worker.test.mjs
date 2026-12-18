@@ -114,3 +114,20 @@ test("auth/login extra=modify-exercise adds scope", async () => {
   const login = await req("/auth/login?extra=modify-exercise");
   assert.match(decodeURIComponent(login.headers.get("Location")), /modify-exercise/);
 });
+
+test("routine folder selector + payload folder_id", async () => {
+  const payload = buildRoutinePayload("Treino D",
+    [{ exercise_template_id: "x1", sets: 3, reps: "10", rest_seconds: 60, notes: null }], 42);
+  assert.equal(payload.routine.folder_id, 42);
+  const home = await req("/");
+  const cookie = home.headers.get("Set-Cookie").split(";")[0];
+  const csrf = (await home.text()).match(/name='csrf' value='([^']+)'/)[1];
+  const prev = await req("/preview", { method: "POST", headers: { Cookie: cookie },
+    body: new URLSearchParams({ csrf, text: "Treino D\nDesenvolvimento com Halteres 4x8-10" }) });
+  assert.match(await prev.text(), /name='folder_id'/);
+  const approve = await req("/approve", { method: "POST", headers: { Cookie: cookie },
+    body: new URLSearchParams({ csrf, title: "Treino D", count: "1",
+      ex_0: "mock-012|Desenvolvimento Militar (Halter)", sets_0: "4", reps_0: "8-10",
+      rest_0: "90", notes_0: "", folder_id: "create", new_folder_title: "Antifofista Semana 6" }) });
+  assert.match(await approve.text(), /new-folder:Antifofista Semana 6/);
+});
