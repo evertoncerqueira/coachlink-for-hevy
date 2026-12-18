@@ -19,14 +19,14 @@ Keep it simple and deterministic. Avoid AI if a parser solves the problem. Never
 - src/spreadsheet.ts: CSV/TSV and Markdown weekly table parsing.
 - src/report.ts: report aggregation and copyable report text.
 - test/*.test.mjs: Node built-in tests.
-- wrangler.jsonc: Worker config; mock mode is enabled.
+- wrangler.jsonc: Worker config; mock mode is off in production, on in preview builds.
 
 ## Implemented
 - Plain-text workout parser.
 - CSV/TSV/TXT upload (2 MB max; no XLSX).
 - Markdown weekly tables and week selection.
 - Alias, exact and fuzzy exercise matching.
-- Preview with confidence and correction.
+- Preview with confidence and correction, manual catalog search, custom-exercise creation (scope `modify-exercise` on reconnect) and routine folder selector (PR #6).
 - Routine payload and approval path.
 - OAuth authorization-code flow and token refresh.
 - On-demand 7/15/30-day report from Hevy history.
@@ -34,26 +34,28 @@ Keep it simple and deterministic. Avoid AI if a parser solves the problem. Never
 - Dark responsive UI.
 
 ## Constraints that must not be missed
-- COACHLINK_MOCK_MODE=1: approval shows payload; it does not write a routine to Hevy.
+- COACHLINK_MOCK_MODE=0 in production (disabled 2026-12-18 with the owner's explicit authorization): approval creates a real routine in the connected Hevy account. Preview builds keep COACHLINK_MOCK_MODE=1 (dry-run).
 - Webhook does not fetch workout details and is not used by the report.
 - Webhook idempotency is in-memory, not durable.
 - OAuth tokens are in encrypted HttpOnly cookie, not persistent server storage.
-- Report body and main UI follow the selected language (PR #2/#3 merged).
+- Report body and main UI follow the selected language (PR #2/#3 merged); final-review fixes from PR #4 are merged and deployed, including the no-webfont flicker fix.
 - No XLSX, no auto-send to coach, no planned-vs-actual set comparison.
-- Do not disable mock mode or deploy without explicit user approval.
+- Do not change mock mode or deploy without explicit user approval.
 
 ## PRs at snapshot
 - PR #1 merged to master: import/report foundation.
 - PR #2 (EN default + selector) and PR #3 (localized report body) merged 2026-12-18.
-- Final-review PR pending Everton's review (flicker, Markdown parsing, CSRF, localized errors, report previous-period fetch). Not merged/deployed until he approves.
+- PR #4 (final review: flicker, Markdown parsing, CSRF, localized errors, report previous-period fetch) merged and deployed 2026-12-18.
+- PR #5 disabled mock mode in production (owner-authorized); previews keep mock on.
+- PR #6 (manual catalog search, custom-exercise creation, shoulder-press aliases, routine folder selector) merged and deployed 2026-12-18; tests 17/17. Real custom-exercise/folder creation against the API not yet validated.
 
 ## Recommended next steps
 1. Inspect current master and open PRs.
-2. After final-review PR merges, verify live and re-run npm test / typecheck.
-5. Validate real sanitized Antifofista input and Hevy API responses.
-6. Keep mock mode enabled until end-to-end validation is complete.
-7. Plan D1/KV token storage and durable webhook idempotency before background webhook processing.
-8. Keep .ia/status.md and this handoff updated.
+2. Validate real routine creation end-to-end on Everton's account, including PR #6 custom exercise and folder selection.
+3. Validate real sanitized Antifofista input and Hevy API responses.
+4. Request the Hevy integration review early (lifts the 10-account limit) and prepare the Hevy Labs submission (deadline 2027-01-16 23:59 PST).
+5. Plan D1/KV token storage and durable webhook idempotency before background webhook processing.
+6. Keep .ia/status.md and this handoff updated.
 
 ## Rules for the next AI
 - Read .ia/README.md, .ia/status.md and .ia/architecture.md first.
