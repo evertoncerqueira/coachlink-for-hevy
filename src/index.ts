@@ -3,7 +3,6 @@ import { spreadsheetToCoachText } from "./spreadsheet.ts";
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
-//   HEVY_WEBHOOK_SECRET (optional). Never commit real values.
 // Sessions: AES-GCM-encrypted HttpOnly cookie (Workers are stateless).
 
 const MOCK_TITLES = ["Abdominal (Máquina)","Afundo No Smith","Agachamento Hack (Máquina)","Cadeira Abdutora (Máquina)","Cadeira Extensora (Máquina)","Cadeira Flexora (Máquina)","Crossover na Polia","Crucifixo (Máquina)","Crucifixo Inclinado Máquina","Crucifixo Invertido (Cabo)","Crucifixo Invertido (Halter)","Desenvolvimento Arnold (Halter)","Elevação Frontal C/ Arco","Elevação Lateral Sentado (Halter)","Elevação Lateral Unilateral (Cabo)","Elevação Pélvica (Barra)","Encolhimento (Halter)","Hex Press Inclinado (H)","Leg Press 45º (Máquina)","Mesa Flexora (Máquina)","Panturrilha em Pé (Máquina)","Panturrilha no Leg Press","Puxada Alta (Cabo)","Puxada Unilateral diagonal","Remada Curvada (Barra)","Remada Meadows (Barra)","Remada Sentada com Pegada Aberta (Cabo)","Remada Serrote (Halter)","Rosca Direta (Cabo)","Rosca Martelo (Halter)","Rosca Scott (Máquina)","Stiff Halteres","Supino Inclinado (Halter)","Supino Reto (Halter)","Tríceps Coice (Cabo)","Tríceps na Polia com Corda"];
