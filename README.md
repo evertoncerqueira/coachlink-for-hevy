@@ -37,6 +37,8 @@ Guiding principle: **simple, deterministic and reviewable**. The import flow doe
 - Select the week to import.
 - Match exercise names using aliases, exact matching and fuzzy similarity.
 - Review confidence, alternatives, sets, reps and rest before approval.
+- Search the Hevy catalog manually in the preview when no suggestion fits, or create a custom exercise (scope `modify-exercise`, requested on reconnect).
+- Choose the routine folder in the preview: an existing folder, no folder (My Routines), or a new folder.
 
 ### Hevy integration
 - OAuth authorization flow.
@@ -56,7 +58,7 @@ English is the first-visit default, with an EN / PT-BR selector persisted in the
 
 ## Current status and limitations
 
-**Development and validation stage.** PR #1 delivered the import/report foundation, PR #2 the EN-default language switch, PR #3 the localized report body, and PR #4 the final review (flicker fix, Markdown-table parsing fix, CSRF, localized errors, report previous-period fetch) — all merged to master and deployed.
+**Development and validation stage.** PR #1 delivered the import/report foundation, PR #2 the EN-default language switch, PR #3 the localized report body, and PR #4 the final review (flicker fix, Markdown-table parsing fix, CSRF, localized errors, report previous-period fetch), PR #5 mock mode off in production, and PR #6 manual catalog search, custom-exercise creation, shoulder-press aliases and the routine folder selector — all merged to master and deployed on 2026-12-18. Validation with real Hevy data, the integration review and the Hevy Labs submission are still pending.
 
 - Mock mode is **off in production** (COACHLINK_MOCK_MODE=0 in wrangler.jsonc, disabled 2026-12-18 with the owner's explicit authorization): approving a preview creates a real routine in the connected Hevy account. Preview builds keep COACHLINK_MOCK_MODE=1, where approval only shows the payload.
 - XLSX upload is not supported. Export as CSV UTF-8 or copy the table.
