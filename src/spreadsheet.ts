@@ -64,11 +64,14 @@ export function spreadsheetToCoachText(input, filename = "treino.csv") {
 
   const get = (row, index) => index >= 0 ? String(row[index] ?? "").trim() : "";
   const output = [];
-  let activeRoutine = "";\n  const routines = new Set();
+  let activeRoutine = "";
+  const routines = new Set();
   for (const row of rows.slice(1)) {
     const exercise = get(row, columns.exercise);
     if (!exercise) continue;
     const routine = get(row, columns.routine);
+    if (routine) routines.add(routine);
+    if (routines.size > 1) throw new Error("A planilha contém mais de uma divisão/treino. Importe uma divisão por vez para não misturar rotinas.");
     if (routine && routine !== activeRoutine) {
       activeRoutine = routine;
       output.push(routine);
