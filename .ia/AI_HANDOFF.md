@@ -38,19 +38,18 @@ Keep it simple and deterministic. Avoid AI if a parser solves the problem. Never
 - Webhook does not fetch workout details and is not used by the report.
 - Webhook idempotency is in-memory, not durable.
 - OAuth tokens are in encrypted HttpOnly cookie, not persistent server storage.
-- Generated report body is Portuguese; UI language changes do not yet equal complete localization.
+- Report body and main UI follow the selected language (PR #2/#3 merged).
 - No XLSX, no auto-send to coach, no planned-vs-actual set comparison.
 - Do not disable mock mode or deploy without explicit user approval.
 
 ## PRs at snapshot
 - PR #1 merged to master: import/report foundation.
-- PR #2: https://github.com/evertoncerqueira/coachlink-for-hevy/pull/2 — English default and EN/PT-BR selector. Branch feat/english-default-language-switch. Open at snapshot; tests/build not confirmed. Verify current state.
+- PR #2 (EN default + selector) and PR #3 (localized report body) merged 2026-12-18.
+- Final-review PR pending Everton's review (flicker, Markdown parsing, CSRF, localized errors, report previous-period fetch). Not merged/deployed until he approves.
 
 ## Recommended next steps
-1. Inspect PR #2 and current master.
-2. Complete localization for all visible strings, including report body, parser errors, OAuth errors, preview labels and dry-run/success messages.
-3. Add tests for locale default, switching and cookie persistence.
-4. Run npm test, npm run typecheck and Wrangler dry-run.
+1. Inspect current master and open PRs.
+2. After final-review PR merges, verify live and re-run npm test / typecheck.
 5. Validate real sanitized Antifofista input and Hevy API responses.
 6. Keep mock mode enabled until end-to-end validation is complete.
 7. Plan D1/KV token storage and durable webhook idempotency before background webhook processing.

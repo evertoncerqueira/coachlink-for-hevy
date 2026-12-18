@@ -52,18 +52,18 @@ Guiding principle: **simple, deterministic and reviewable**. The import flow doe
 - Produces a copyable text report.
 
 ### Language
-English-default and EN / PT-BR switching are being implemented in [PR #2](https://github.com/evertoncerqueira/coachlink-for-hevy/pull/2). Do not assume the language changes are live until that PR is merged and deployed.
+English is the first-visit default, with an EN / PT-BR selector persisted in the encrypted session cookie (PR #2, merged). The generated report body follows the selected language (PR #3, merged).
 
 ## Current status and limitations
 
-**Development and validation stage.** PR #1 delivered the import/report foundation to master. PR #2 contains the language work and is not yet part of production at this documentation snapshot.
+**Development and validation stage.** PR #1 delivered the import/report foundation, PR #2 the EN-default language switch, and PR #3 the localized report body — all merged to master. A final-review PR (flicker fix, Markdown-table parsing fix, CSRF, localized errors, report previous-period fetch) is pending review; do not assume it is deployed until merged.
 
 - COACHLINK_MOCK_MODE=1 is configured in wrangler.jsonc. Approval shows the payload and does not create a routine in the Hevy account.
 - XLSX upload is not supported. Export as CSV UTF-8 or copy the table.
 - The webhook validates HMAC and acknowledges supported events; it does not fetch workout details or generate reports.
 - Webhook duplicate detection is in-memory and not durable.
 - OAuth tokens are held in an encrypted session cookie, not a persistent server-side token store.
-- Generated report body is still Portuguese; UI localization is not yet complete.
+- Report body and main UI follow the selected language; exercise names stay as returned by Hevy.
 - Run tests and validation before production promotion.
 
 ## Quick start

@@ -12,11 +12,8 @@ Production branch: master.
 ## Merged: PR #1
 PR #1 was merged to master (merge commit begins 156974c8). It delivered CSV/TSV and pasted Markdown weekly-table import, week selection, on-demand 7/15/30-day report, report aggregation, webhook HMAC validation, UI refresh and automated tests.
 
-## Open at snapshot: PR #2
-PR: https://github.com/evertoncerqueira/coachlink-for-hevy/pull/2
-Branch: feat/english-default-language-switch
-Head at snapshot: 47d89dab296e72ce9807f09547e16c2a3d3cba13.
-Changes: English first-visit default, EN/PT-BR header selector, locale persisted in encrypted session, localized main intro/import labels/report interface, and locale-specific HTML language/title/description. PR was open and not merged at the time of writing. Automated test/build was not confirmed.
+## Merged: PR #2 and PR #3
+PR #2 (English first-visit default, EN/PT-BR selector persisted in encrypted session) and PR #3 (generated report body localized by selected language) were merged to master on 2026-12-18. A final-review PR is pending Everton's review — not merged, not deployed: flicker fix (system font stack, no webfont), Markdown weekly-table parsing fix, CSRF on POST forms, localized errors, report previous-period fetch, copy fallback, docs refresh. Tests: 12/12 passing locally; typecheck passes with @ts-nocheck on the plain-JS modules (types still incremental).
 
 ## Feature matrix
 | Feature | State |
@@ -34,7 +31,7 @@ Changes: English first-visit default, EN/PT-BR header selector, locale persisted
 | Webhook workout processing | Not implemented |
 | Persistent OAuth token store | Not implemented |
 | Durable webhook idempotency | Not implemented |
-| Complete localization | In progress |
+| Complete localization | Implemented for main UI + report body |
 | Planned-vs-actual comparison | Not implemented |
 
 ## Critical constraints
@@ -43,13 +40,11 @@ Changes: English first-visit default, EN/PT-BR header selector, locale persisted
 - Webhook only validates and acknowledges; it does not fetch workouts.
 - Webhook duplicate Set is in-memory and not durable.
 - OAuth tokens are in encrypted cookie, not persistent server-side storage.
-- Report body is still Portuguese even though PR #2 localizes parts of the UI.
 - XLSX and automatic report delivery are not supported.
 
 ## Next steps
-1. Review PR #2 and run tests/typecheck before merge.
-2. Finish localization audit, including generated report body and all error/preview/approval text.
-3. Validate import using a sanitized real Antifofista table/export.
+1. Review/merge the final-review PR, then verify live.
+2. Validate import using a sanitized real Antifofista table/export.
 4. Validate OAuth, report and routine payload against Hevy test data.
 5. Keep mock mode enabled until the complete workflow is verified.
 6. Design durable token storage and webhook idempotency before processing events asynchronously.

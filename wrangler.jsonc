@@ -21,5 +21,16 @@
     "HEVY_API_BASE": "https://api.hevyapp.com",
     "HEVY_SCOPES": "read-workout read-routine modify-routine read-exercise",
     "COACHLINK_MOCK_MODE": "1"
+  },
+  "previews": {
+    "vars": {
+      "HEVY_CLIENT_ID": "f6e1234622509218ee17a267902e3acf",
+      "HEVY_REDIRECT_URI": "https://coachlink.evertonlima.net/oauth/callback",
+      "HEVY_AUTHORIZE_URL": "https://hevy.com/oauth/authorize",
+      "HEVY_TOKEN_URL": "https://hevy.com/api/token",
+      "HEVY_API_BASE": "https://api.hevyapp.com",
+      "HEVY_SCOPES": "read-workout read-routine modify-routine read-exercise",
+      "COACHLINK_MOCK_MODE": "1"
+    }
   }
 }
