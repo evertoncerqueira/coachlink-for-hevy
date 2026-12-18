@@ -6,7 +6,7 @@ function splitTableLine(line, delimiter) {
   let cells = [], cell = "", quoted = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
-    if (delimiter === "|" && ch === "\\") { cell += line[++i] || ""; continue; }
+    if (delimiter === "|" && ch === "\") { cell += line[++i] || ""; continue; }
     if (ch === '"') { if (quoted && line[i + 1] === '"') { cell += '"'; i++; } else quoted = !quoted; }
     else if (ch === delimiter && !quoted) cells.push(cell.trim());
     else cell += ch;
@@ -25,8 +25,8 @@ function parseDelimited(text, delimiter) {
     const ch = text[i];
     if (ch === '"') { if (quoted && text[i + 1] === '"') { cell += '"'; i++; } else quoted = !quoted; }
     else if (ch === delimiter && !quoted) { row.push(cell); cell = ""; }
-    else if ((ch === "\\n" || ch === "\\r") && !quoted) {
-      if (ch === "\\r" && text[i + 1] === "\\n") i++;
+    else if ((ch === "\n" || ch === "\r") && !quoted) {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
       row.push(cell); cell = "";
       if (row.some(v => v.trim())) rows.push(row);
       row = [];
@@ -44,21 +44,21 @@ const ALIASES = {
 };
 
 function weekNumber(header) {
-  const m = normalizeHeader(header).match(/^(?:semana|week)\\s*(\\d+)$/);
+  const m = normalizeHeader(header).match(/^(?:semana|week)\s*(\d+)$/);
   return m ? Number(m[1]) : null;
 }
 
 export function parseWorkoutTable(input) {
-  const text = String(input ?? "").replace(/^\\uFEFF/, "").trim();
+  const text = String(input ?? "").replace(/^\uFEFF/, "").trim();
   if (!text) throw new Error("Cole uma tabela com cabeçalho e pelo menos um exercício.");
-  const lines = text.split(/\\r?\\n/).map(v => v.trim()).filter(Boolean);
-  const pipeRows = lines.filter(v => v.includes("|") && !/^\\|?\\s*:?-{3,}/.test(v));
+  const lines = text.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+  const pipeRows = lines.filter(v => v.includes("|") && !/^\|?\s*:?-{3,}/.test(v));
   let rows;
   if (pipeRows.length >= 2) {
     rows = pipeRows.map(line => splitTableLine(line, "|"));
     const headerLineIndex = lines.findIndex(v => v.includes("|"));
     const next = lines[headerLineIndex + 1] || "";
-    if (/^\\|?\\s*:?-{3,}/.test(next)) { /* markdown separator intentionally skipped */ }
+    if (/^\|?\s*:?-{3,}/.test(next)) { /* markdown separator intentionally skipped */ }
   } else {
     const delimiter = (lines[0].match(/;/g)||[]).length > (lines[0].match(/,/g)||[]).length ? ";" : ",";
     rows = parseDelimited(text, delimiter);
@@ -88,9 +88,9 @@ export function parseWorkoutTable(input) {
 export function spreadsheetToCoachText(input, filename = "treino.csv", selectedWeek = 1) {
   const extension = filename.toLowerCase().split(".").pop();
   if (!["csv", "tsv", "txt"].includes(extension)) throw new Error("Por enquanto, use texto copiado ou CSV/TSV.");
-  const text = String(input ?? "").replace(/^\\uFEFF/, "").trim();
+  const text = String(input ?? "").replace(/^\uFEFF/, "").trim();
   if (!text) throw new Error("A tabela está vazia.");
-  if (text.includes("|") && /(?:Semana|Week)\\s*\\d+/i.test(text)) {
+  if (text.includes("|") && /(?:Semana|Week)\s*\d+/i.test(text)) {
     const table = parseWorkoutTable(text);
     if (!table.weeks.includes(Number(selectedWeek))) throw new Error("A semana selecionada não existe nessa tabela.");
     const lines = table.rows.map(row => {
@@ -98,9 +98,9 @@ export function spreadsheetToCoachText(input, filename = "treino.csv", selectedW
       return prescription ? `${row.exercise} ${prescription}` : "";
     }).filter(Boolean);
     if (!lines.length) throw new Error(`Não encontrei exercícios para a Semana ${selectedWeek}.`);
-    return lines.join("\\n");
+    return lines.join("\n");
   }
-  const delimiter = extension === "tsv" ? "\\t" : ((text.split(/\\r?\\n/,1)[0].match(/;/g)||[]).length > (text.split(/\\r?\\n/,1)[0].match(/,/g)||[]).length ? ";" : ",");
+  const delimiter = extension === "tsv" ? "\t" : ((text.split(/\r?\n/,1)[0].match(/;/g)||[]).length > (text.split(/\r?\n/,1)[0].match(/,/g)||[]).length ? ";" : ",");
   const rows = parseDelimited(text, delimiter);
   if (rows.length < 2) throw new Error("Não encontrei linhas de dados.");
   const headers = rows[0].map(normalizeHeader);
@@ -123,5 +123,5 @@ export function spreadsheetToCoachText(input, filename = "treino.csv", selectedW
     lines.push(`${exercise} ${prescription}${rest ? ` descanso ${rest}` : ""}${notes ? ` — ${notes}` : ""}`);
   }
   if (!lines.length) throw new Error(`Não encontrei prescrições preenchidas para a Semana ${selectedWeek}.`);
-  return lines.join("\\n");
+  return lines.join("\n");
 }
