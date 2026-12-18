@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import worker, { parseCoachText, buildPreview, buildRoutinePayload } from "../src/index.ts";
+import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta } from "../src/index.ts";
 
 const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only", HEVY_CLIENT_SECRET: "test-client-secret" };
 const req = (path, init) => worker.fetch(new Request("https://coachlink.evertonlima.net" + path, init), ENV);
@@ -74,4 +74,43 @@ test("language defaults to English, switches and persists in cookie", async () =
 test("POST without CSRF token is rejected", async () => {
   const res = await req("/approve", { method: "POST", body: new URLSearchParams({ count: "0" }) });
   assert.equal(res.status, 403);
+});
+
+test("desenvolvimento com halteres matches militar/shoulder press alias", () => {
+  const catalog = [{ id: "a", title: "Rosca Simultânea Halteres" },
+                   { id: "b", title: "Desenvolvimento Militar (Halter)" }];
+  const prev = buildPreview("Treino D\nDesenvolvimento com Halteres 4x8-10 descanso 90s", catalog);
+  assert.equal(prev.exercises[0].match, "Desenvolvimento Militar (Halter)");
+  assert.equal(prev.exercises[0].exercise_template_id, "b");
+  assert.equal(prev.exercises[0].needs_check, false);
+  const en = buildPreview("Push\nDumbbell shoulder press 3x10",
+    [{ id: "c", title: "Shoulder Press (Dumbbell)" }]);
+  assert.equal(en.exercises[0].exercise_template_id, "c");
+});
+
+test("guessExerciseMeta for custom exercise creation", () => {
+  assert.deepEqual(guessExerciseMeta("Desenvolvimento com Halteres"),
+    { exercise_type: "weight_reps", equipment_category: "dumbbell",
+      muscle_group: "shoulders", other_muscles: [] });
+});
+
+test("preview offers manual catalog search + create option; approve dry-run keeps new-exercise placeholder", async () => {
+  const home = await req("/");
+  const cookie = home.headers.get("Set-Cookie").split(";")[0];
+  const csrf = (await home.text()).match(/name='csrf' value='([^']+)'/)[1];
+  const prev = await req("/preview", { method: "POST", headers: { Cookie: cookie },
+    body: new URLSearchParams({ csrf, text: "Treino D\nDesenvolvimento com Halteres 4x8-10 descanso 90s" }) });
+  const html = await prev.text();
+  assert.match(html, /ex-search/);
+  assert.match(html, /catalog-data/);
+  assert.match(html, /Desenvolvimento Militar \(Halter\)/);
+  const approve = await req("/approve", { method: "POST", headers: { Cookie: cookie },
+    body: new URLSearchParams({ csrf, title: "Treino D", count: "1",
+      ex_0: "create|Meu Exercício Novo", sets_0: "4", reps_0: "8-10", rest_0: "90", notes_0: "" }) });
+  assert.match(await approve.text(), /new-exercise:Meu Exercício Novo/);
+});
+
+test("auth/login extra=modify-exercise adds scope", async () => {
+  const login = await req("/auth/login?extra=modify-exercise");
+  assert.match(decodeURIComponent(login.headers.get("Location")), /modify-exercise/);
 });
