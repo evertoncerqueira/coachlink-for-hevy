@@ -333,7 +333,7 @@ export default {
           if(batch.length && Math.min(...batch.map(w=>Date.parse(w.start_time)||0))<cutoff) break;
           pageNo++;
         }
-        const report=buildWorkoutReport(workouts,days);
+        const report=buildWorkoutReport(workouts,days,new Date(),lang);
         const content=`<section class="hero"><span class="eyebrow">${esc(t(lang,"report_eyebrow"))}</span><h2>${esc(t(lang,"report_title"))}</h2><p>${esc(t(lang,"report_intro"))}</p></section><div class="section-head"><h3>${esc(t(lang,"period"))}</h3><span class="section-note">${esc(t(lang,"hevy_history"))}</span></div><div class="periods"><a class="${days===7?"active":""}" href="/report?days=7">${esc(t(lang,"days7"))}</a><a class="${days===15?"active":""}" href="/report?days=15">${esc(t(lang,"days15"))}</a><a class="${days===30?"active":""}" href="/report?days=30">${esc(t(lang,"days30"))}</a></div><div class="report-stats"><div class="stat"><strong>${report.summary.sessions}</strong><span>${esc(t(lang,"sessions"))}</span></div><div class="stat"><strong>${report.summary.sets}</strong><span>${esc(t(lang,"sets"))}</span></div><div class="stat"><strong>${report.summary.exercises}</strong><span>${esc(t(lang,"exercises"))}</span></div></div><p class="small">${esc(t(lang,"volume_note"))}</p><label for="report-text">${esc(t(lang,"full_report"))}</label><textarea id="report-text" rows="22" readonly>${esc(report.text)}</textarea><div class="action-row"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById(&quot;report-text&quot;).value).then(()=>this.textContent=&quot;Copiado!&quot;)">${esc(t(lang,"copy_report"))}</button><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></div>`;
         return respond(page(lang,content));
       }
