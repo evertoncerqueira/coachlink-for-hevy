@@ -1,0 +1,20 @@
+{
+  "name": "coachlink-for-hevy",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20261218.0",
+    "typescript": "~5.7.2",
+    "wrangler": "^4.173.0"
+  }
+}
