@@ -185,7 +185,7 @@ async function exerciseCatalog(c,tokens){
 const mockCatalog=()=>MOCK_TITLES.map((title,i)=>({id:`mock-${String(i).padStart(3,"0")}`,title,is_custom:false}));
 
 // ---------- HTTP ----------
-const CSS=\`:root{color-scheme:dark;--bg:#090d12;--surface:#111821;--surface-2:#151f2b;--surface-3:#1b2837;--line:#263445;--text:#f4f7fb;--muted:#9aa9ba;--subtle:#718195;--accent:#4c91ff;--accent-strong:#2878f0;--accent-soft:rgba(76,145,255,.12);--success:#43c98b;--warning:#f2bd62;--danger:#f07878;--radius:18px;--shadow:0 18px 50px rgba(0,0,0,.22)}
+const CSS=`:root{color-scheme:dark;--bg:#090d12;--surface:#111821;--surface-2:#151f2b;--surface-3:#1b2837;--line:#263445;--text:#f4f7fb;--muted:#9aa9ba;--subtle:#718195;--accent:#4c91ff;--accent-strong:#2878f0;--accent-soft:rgba(76,145,255,.12);--success:#43c98b;--warning:#f2bd62;--danger:#f07878;--radius:18px;--shadow:0 18px 50px rgba(0,0,0,.22)}
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
 body{margin:0;padding:30px 20px 52px;background:radial-gradient(ellipse at 50% -18%,rgba(42,104,180,.16),transparent 48%),var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
