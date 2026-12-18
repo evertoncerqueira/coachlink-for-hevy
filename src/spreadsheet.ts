@@ -90,6 +90,16 @@ export function spreadsheetToCoachText(input, filename = "treino.csv", selectedW
   if (!["csv", "tsv", "txt"].includes(extension)) throw new Error("Por enquanto, use texto copiado ou CSV/TSV.");
   const text = String(input ?? "").replace(/^\\uFEFF/, "").trim();
   if (!text) throw new Error("A tabela está vazia.");
+  if (text.includes("|") && /(?:Semana|Week)\\s*\\d+/i.test(text)) {
+    const table = parseWorkoutTable(text);
+    if (!table.weeks.includes(Number(selectedWeek))) throw new Error("A semana selecionada não existe nessa tabela.");
+    const lines = table.rows.map(row => {
+      const prescription = row.prescriptions[Number(selectedWeek)];
+      return prescription ? `${row.exercise} ${prescription}` : "";
+    }).filter(Boolean);
+    if (!lines.length) throw new Error(`Não encontrei exercícios para a Semana ${selectedWeek}.`);
+    return lines.join("\\n");
+  }
   const delimiter = extension === "tsv" ? "\\t" : ((text.split(/\\r?\\n/,1)[0].match(/;/g)||[]).length > (text.split(/\\r?\\n/,1)[0].match(/,/g)||[]).length ? ";" : ",");
   const rows = parseDelimited(text, delimiter);
   if (rows.length < 2) throw new Error("Não encontrei linhas de dados.");
