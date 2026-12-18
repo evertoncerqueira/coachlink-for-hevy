@@ -5,7 +5,9 @@ All notable project changes are documented here. This project is under active de
 ## Unreleased
 
 ### Added
-- English-first locale and EN / PT-BR language selector work (PR #2; pending merge at this entry).
+- English-first locale and EN / PT-BR language selector (PR #2, merged).
+- Localized generated report body (PR #3, merged).
+- Final-review fixes pending review: no-webfont flicker fix, Markdown weekly-table cell parsing, CSRF protection on POST forms, localized spreadsheet/OAuth errors, report fetching the previous comparison period, copy-to-clipboard fallback.
 - Project knowledge base under .ia/: product overview/specification, architecture, data flows, testing, operations, status, AI handoff and ADRs.
 - Architecture Decision Records for deterministic parsing, human approval, on-demand reporting, Cloudflare Worker runtime and mock-mode safety.
 

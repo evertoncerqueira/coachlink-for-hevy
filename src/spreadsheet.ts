@@ -1,3 +1,9 @@
+// @ts-nocheck — plain JS module; types added incrementally.
+const MESSAGES = {
+  en: {emptyTable:"Paste a table with a header and at least one exercise.",noRows:"No exercise rows found in the table.",noExerciseCol:"Could not identify the Exercise column.",noPrescriptions:"No exercises with filled prescriptions found.",noWeekOrSets:"Could not find Week 1, Week 2... columns or Sets/Prescription columns.",badExtension:"For now, use copied text or CSV/TSV.",empty:"The table is empty.",weekMissing:"The selected week does not exist in this table.",noWeekExercises:w=>`No exercises found for Week ${w}.`,noDataRows:"No data rows found.",noWeekPrescriptions:w=>`No filled prescriptions found for Week ${w}.`},
+  pt: {emptyTable:"Cole uma tabela com cabeçalho e pelo menos um exercício.",noRows:"Não encontrei linhas de exercícios na tabela.",noExerciseCol:"Não identifiquei a coluna Exercício.",noPrescriptions:"Não encontrei exercícios com prescrições preenchidas.",noWeekOrSets:"Não encontrei colunas Semana 1, Semana 2... nem Séries/Prescrição.",badExtension:"Por enquanto, use texto copiado ou CSV/TSV.",empty:"A tabela está vazia.",weekMissing:"A semana selecionada não existe nessa tabela.",noWeekExercises:w=>`Não encontrei exercícios para a Semana ${w}.`,noDataRows:"Não encontrei linhas de dados.",noWeekPrescriptions:w=>`Não encontrei prescrições preenchidas para a Semana ${w}.`},
+};
+const msgs = lang => MESSAGES[lang] || MESSAGES.en;
 const normalizeHeader = (value) => String(value ?? "")
   .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -8,7 +14,7 @@ function splitTableLine(line, delimiter) {
     const ch = line[i];
     if (delimiter === "|" && ch === "\\") { cell += line[++i] || ""; continue; }
     if (ch === '"') { if (quoted && line[i + 1] === '"') { cell += '"'; i++; } else quoted = !quoted; }
-    else if (ch === delimiter && !quoted) cells.push(cell.trim().replace(/^\\*\\*(.*)\\*\\*$/,"$1").replace(/^\\*(.*)\\*$/,"$1").replace(/^\x60(.*)\x60$/,"$1"));
+    else if (ch === delimiter && !quoted) { cells.push(cell.trim().replace(/^\\*\\*(.*)\\*\\*$/,"$1").replace(/^\\*(.*)\\*$/,"$1").replace(/^\x60(.*)\x60$/,"$1")); cell = ""; }
     else cell += ch;
   }
   cells.push(cell.trim());
@@ -48,61 +54,64 @@ function weekNumber(header) {
   return m ? Number(m[1]) : null;
 }
 
-export function parseWorkoutTable(input) {
+export function parseWorkoutTable(input, lang = "en") {
+  const m = msgs(lang);
   const text = String(input ?? "").replace(/^\uFEFF/, "").trim();
-  if (!text) throw new Error("Cole uma tabela com cabeçalho e pelo menos um exercício.");
+  if (!text) throw new Error(m.emptyTable);
   const lines = text.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
-  const pipeRows = lines.filter(v => v.includes("|") && !/^\|?\s*:?-{3,}/.test(v));
+  const pipeRows = lines.filter(v => v.includes("|") && !/^\|?\s*:?-+/.test(v));
   let rows;
   if (pipeRows.length >= 2) {
     rows = pipeRows.map(line => splitTableLine(line, "|"));
     const headerLineIndex = lines.findIndex(v => v.includes("|"));
     const next = lines[headerLineIndex + 1] || "";
-    if (/^\|?\s*:?-{3,}/.test(next)) { /* markdown separator intentionally skipped */ }
+    if (/^\|?\s*:?-+/.test(next)) { /* markdown separator intentionally skipped */ }
   } else {
     const delimiter = (lines[0].match(/;/g)||[]).length > (lines[0].match(/,/g)||[]).length ? ";" : ",";
     rows = parseDelimited(text, delimiter);
   }
-  if (rows.length < 2) throw new Error("Não encontrei linhas de exercícios na tabela.");
+  if (rows.length < 2) throw new Error(m.noRows);
   const headers = rows[0].map(normalizeHeader);
   const exerciseCol = headers.findIndex(h => ALIASES.exercise.includes(h));
-  if (exerciseCol < 0) throw new Error("Não identifiquei a coluna Exercício.");
+  if (exerciseCol < 0) throw new Error(m.noExerciseCol);
   const weeks = headers.map((h, i) => ({ week: weekNumber(h), col: i })).filter(x => x.week !== null);
   const rowsOut = rows.slice(1).map(row => ({
     exercise: String(row[exerciseCol] ?? "").trim(),
     prescriptions: Object.fromEntries(weeks.map(w => [w.week, String(row[w.col] ?? "").trim()])),
-  })).filter(r => r.exercise && Object.values(r.prescriptions).some(Boolean));
-  if (!rowsOut.length) throw new Error("Não encontrei exercícios com prescrições preenchidas.");
+    source: row,
+  })).filter(r => r.exercise && (!weeks.length || Object.values(r.prescriptions).some(Boolean)));
+  if (!rowsOut.length) throw new Error(m.noPrescriptions);
   if (!weeks.length) {
     const setsCol = headers.findIndex(h => ALIASES.sets.includes(h));
     const repsCol = headers.findIndex(h => ALIASES.reps.includes(h));
     const presCol = headers.findIndex(h => ALIASES.prescription.includes(h));
     const restCol = headers.findIndex(h => ALIASES.rest.includes(h));
     const notesCol = headers.findIndex(h => ALIASES.notes.includes(h));
-    if (setsCol < 0 && presCol < 0) throw new Error("Não encontrei colunas Semana 1, Semana 2... nem Séries/Prescrição.");
-    return { weeks: [], rows: rowsOut.map((r, i) => ({...r, simple: true, sets: rows[i+1]?.[setsCol], reps: rows[i+1]?.[repsCol], prescription: rows[i+1]?.[presCol], rest: rows[i+1]?.[restCol], notes: rows[i+1]?.[notesCol]})) };
+    if (setsCol < 0 && presCol < 0) throw new Error(m.noWeekOrSets);
+    return { weeks: [], rows: rowsOut.map(r => ({...r, simple: true, sets: r.source[setsCol], reps: r.source[repsCol], prescription: r.source[presCol], rest: r.source[restCol], notes: r.source[notesCol]})) };
   }
   return { weeks: weeks.map(w => w.week), rows: rowsOut };
 }
 
-export function spreadsheetToCoachText(input, filename = "treino.csv", selectedWeek = 1) {
+export function spreadsheetToCoachText(input, filename = "treino.csv", selectedWeek = 1, lang = "en") {
+  const m = msgs(lang);
   const extension = filename.toLowerCase().split(".").pop();
-  if (!["csv", "tsv", "txt"].includes(extension)) throw new Error("Por enquanto, use texto copiado ou CSV/TSV.");
+  if (!["csv", "tsv", "txt"].includes(extension)) throw new Error(m.badExtension);
   const text = String(input ?? "").replace(/^\uFEFF/, "").trim();
-  if (!text) throw new Error("A tabela está vazia.");
+  if (!text) throw new Error(m.empty);
   if (text.includes("|") && /(?:Semana|Week)\s*\d+/i.test(text)) {
-    const table = parseWorkoutTable(text);
-    if (!table.weeks.includes(Number(selectedWeek))) throw new Error("A semana selecionada não existe nessa tabela.");
+    const table = parseWorkoutTable(text, lang);
+    if (!table.weeks.includes(Number(selectedWeek))) throw new Error(m.weekMissing);
     const lines = table.rows.map(row => {
       const prescription = row.prescriptions[Number(selectedWeek)];
       return prescription ? `${row.exercise} ${prescription}` : "";
     }).filter(Boolean);
-    if (!lines.length) throw new Error(`Não encontrei exercícios para a Semana ${selectedWeek}.`);
+    if (!lines.length) throw new Error(m.noWeekExercises(selectedWeek));
     return lines.join("\n");
   }
   const delimiter = extension === "tsv" ? "\t" : ((text.split(/\r?\n/,1)[0].match(/;/g)||[]).length > (text.split(/\r?\n/,1)[0].match(/,/g)||[]).length ? ";" : ",");
   const rows = parseDelimited(text, delimiter);
-  if (rows.length < 2) throw new Error("Não encontrei linhas de dados.");
+  if (rows.length < 2) throw new Error(m.noDataRows);
   const headers = rows[0].map(normalizeHeader);
   const exerciseCol = headers.findIndex(h => ALIASES.exercise.includes(h));
   const setsCol = headers.findIndex(h => ALIASES.sets.includes(h));
@@ -111,7 +120,7 @@ export function spreadsheetToCoachText(input, filename = "treino.csv", selectedW
   const restCol = headers.findIndex(h => ALIASES.rest.includes(h));
   const notesCol = headers.findIndex(h => ALIASES.notes.includes(h));
   const weekCols = headers.map((h,i)=>({week:weekNumber(h),col:i})).filter(x=>x.week!==null);
-  if (exerciseCol < 0) throw new Error("Não identifiquei a coluna Exercício.");
+  if (exerciseCol < 0) throw new Error(m.noExerciseCol);
   const lines = [];
   for (const row of rows.slice(1)) {
     const exercise = String(row[exerciseCol] ?? "").trim(); if (!exercise) continue;
@@ -122,6 +131,6 @@ export function spreadsheetToCoachText(input, filename = "treino.csv", selectedW
     const notes = notesCol >= 0 ? String(row[notesCol] ?? "").trim() : "";
     lines.push(`${exercise} ${prescription}${rest ? ` descanso ${rest}` : ""}${notes ? ` — ${notes}` : ""}`);
   }
-  if (!lines.length) throw new Error(`Não encontrei prescrições preenchidas para a Semana ${selectedWeek}.`);
+  if (!lines.length) throw new Error(m.noWeekPrescriptions(selectedWeek));
   return lines.join("\n");
 }

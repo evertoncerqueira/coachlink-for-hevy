@@ -49,12 +49,29 @@ test("healthz + home + webhook + oauth redirect", async () => {
 });
 
 test("preview -> approve dry-run in mock mode", async () => {
-  const body = new URLSearchParams({ text: "Treino A\nSupino inclinado 3x8-12 descanso 60s" });
-  const prev = await req("/preview", { method: "POST", body });
+  const home = await req("/");
+  const cookie = home.headers.get("Set-Cookie").split(";")[0];
+  const csrf = (await home.text()).match(/name='csrf' value='([^']+)'/)[1];
+  const body = new URLSearchParams({ csrf, text: "Treino A\nSupino inclinado 3x8-12 descanso 60s" });
+  const prev = await req("/preview", { method: "POST", body, headers: { Cookie: cookie } });
   assert.equal(prev.status, 200);
   assert.match(await prev.text(), /Supino Inclinado \(Halter\)/);
-  const approve = await req("/approve", { method: "POST", body: new URLSearchParams({
-    title: "Treino A", count: "1", ex_0: "mock-032|Supino Inclinado (Halter)",
+  const approve = await req("/approve", { method: "POST", headers: { Cookie: cookie }, body: new URLSearchParams({
+    csrf, title: "Treino A", count: "1", ex_0: "mock-032|Supino Inclinado (Halter)",
     sets_0: "3", reps_0: "8-12", rest_0: "60", notes_0: "" }) });
   assert.match(await approve.text(), /Dry-run/);
+});
+
+test("language defaults to English, switches and persists in cookie", async () => {
+  const home = await req("/");
+  assert.match(await home.text(), /<html lang='en'/);
+  const switched = await req("/language?lang=pt");
+  const cookie = switched.headers.get("Set-Cookie").split(";")[0];
+  const pt = await req("/", { headers: { Cookie: cookie } });
+  assert.match(await pt.text(), /<html lang='pt-BR'/);
+});
+
+test("POST without CSRF token is rejected", async () => {
+  const res = await req("/approve", { method: "POST", body: new URLSearchParams({ count: "0" }) });
+  assert.equal(res.status, 403);
 });

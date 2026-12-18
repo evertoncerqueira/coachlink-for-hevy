@@ -23,3 +23,9 @@ test("builds a deterministic report from workout sessions and sets", () => {
   assert.match(result.text, /Puxada Aberta/);
   assert.match(result.text, /500 kg/);
 });
+
+test("report body follows selected language", () => {
+  const now = new Date("2026-12-18T12:00:00Z");
+  assert.match(buildWorkoutReport([], 7, now, "en").text, /TRAINING REPORT/);
+  assert.match(buildWorkoutReport([], 7, now, "pt").text, /RELATÓRIO DE TREINO/);
+});

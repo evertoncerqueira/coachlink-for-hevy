@@ -1,6 +1,6 @@
+// @ts-nocheck — plain-JS Worker (zero deps); types added incrementally.
 import { spreadsheetToCoachText } from "./spreadsheet.ts";
 import { buildWorkoutReport } from "./report.ts";
-// @ts-nocheck — plain-JS Worker (zero deps); types added incrementally.
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
@@ -32,8 +32,8 @@ const ALIASES = {
 };
 
 const STRINGS = {
-  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso (s)",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy."},
-  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest (s)",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy."},
+  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso (s)",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy.",oauth_error:"Estado/código OAuth inválido. Tente conectar novamente.",file_too_large:"Arquivo maior que 2 MB.",copy_failed:"Não foi possível copiar automaticamente — selecione o texto e copie manualmente.",generic_error:"Algo deu errado ao falar com o Hevy. Tente novamente em instantes.",empty_approve:"Nenhum exercício válido para aprovar. Volte e confira a prévia.",csrf_error:"Sessão expirada ou formulário inválido. Volte ao início e tente novamente.",not_found:"Página não encontrada."},
+  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest (s)",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy.",oauth_error:"Invalid OAuth state/code. Please try connecting again.",file_too_large:"File is larger than 2 MB.",copy_failed:"Automatic copy failed — select the text and copy it manually.",generic_error:"Something went wrong talking to Hevy. Please try again shortly.",empty_approve:"No valid exercises to approve. Go back and review the preview.",csrf_error:"Session expired or invalid form. Go back to the start and try again.",not_found:"Page not found."},
 };
 const t=(lang,k)=>(STRINGS[lang]||STRINGS.en)[k]||STRINGS.en[k]||k;
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -155,7 +155,7 @@ async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   const resp=await fetch(url,{method,headers,body});
   const text=await resp.text();
   let json={}; try{ json=text?JSON.parse(text):{}; }catch{ /* non-JSON */ }
-  if(!resp.ok) throw new Error(`Hevy API ${resp.status}: ${text.slice(0,300)}`);
+  if(!resp.ok) throw new Error(`Hevy API request failed (${resp.status})`);
   return json;
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
@@ -188,23 +188,23 @@ const mockCatalog=()=>MOCK_TITLES.map((title,i)=>({id:`mock-${String(i).padStart
 const CSS=`:root{color-scheme:dark;--bg:#090d12;--surface:#111821;--surface-2:#151f2b;--surface-3:#1b2837;--line:#263445;--text:#f4f7fb;--muted:#9aa9ba;--subtle:#718195;--accent:#4c91ff;--accent-strong:#2878f0;--accent-soft:rgba(76,145,255,.12);--success:#43c98b;--warning:#f2bd62;--danger:#f07878;--radius:18px;--shadow:0 18px 50px rgba(0,0,0,.22)}
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
-body{margin:0;padding:30px 20px 52px;background:radial-gradient(ellipse at 50% -18%,rgba(42,104,180,.16),transparent 48%),var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body{margin:0;padding:30px 20px 52px;background:radial-gradient(ellipse at 50% -18%,rgba(42,104,180,.16),transparent 48%),var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .wrap{width:min(100%,920px);margin:0 auto}
 header{display:flex;align-items:center;gap:13px;margin:0 0 28px;padding:0 2px}
 .mark{width:46px;height:46px;border:1px solid rgba(108,164,255,.3);border-radius:15px;background:linear-gradient(145deg,#2c7bea,#174b9c);display:grid;place-items:center;flex:none;box-shadow:0 8px 24px rgba(36,112,220,.22)}
 .mark svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round}
-h1{font-size:25px;line-height:1.1;font-weight:780;letter-spacing:-.8px;margin:0}
+h1{font-size:25px;line-height:1.1;font-weight:800;letter-spacing:-.8px;margin:0}
 h1 .for-hevy{color:#90a2b7;font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px}
-.language-switch{display:flex;gap:8px;align-items:center;margin-left:2px;font-size:12px;font-weight:750}.language-switch a{color:#9fc4ff;padding:6px 8px;border:1px solid var(--line);border-radius:8px}.language-switch a:hover{background:var(--accent-soft)}
-.badge{margin-left:auto;color:#9fc4ff;background:var(--accent-soft);border:1px solid rgba(76,145,255,.22);border-radius:999px;padding:6px 11px;font-size:10px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.language-switch{display:flex;gap:8px;align-items:center;margin-left:2px;font-size:12px;font-weight:700}.language-switch a{color:#9fc4ff;padding:6px 8px;border:1px solid var(--line);border-radius:8px}.language-switch a:hover{background:var(--accent-soft)}
+.badge{margin-left:auto;color:#9fc4ff;background:var(--accent-soft);border:1px solid rgba(76,145,255,.22);border-radius:999px;padding:6px 11px;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
 main{background:linear-gradient(180deg,rgba(21,31,43,.98),rgba(15,23,32,.98));border:1px solid var(--line);border-radius:22px;padding:30px;box-shadow:var(--shadow)}
-h2{font-size:23px;line-height:1.25;font-weight:750;letter-spacing:-.55px;margin:0 0 10px}
+h2{font-size:23px;line-height:1.25;font-weight:700;letter-spacing:-.55px;margin:0 0 10px}
 h3{font-size:16px;line-height:1.3;margin:0 0 8px}
 p{margin:10px 0}
-a{color:#8dbaff;text-decoration:none;font-weight:650}
+a{color:#8dbaff;text-decoration:none;font-weight:600}
 a:hover{color:#c0d9ff;text-decoration:none}
 .hero{padding:4px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
-.eyebrow{display:inline-flex;align-items:center;gap:7px;color:#8dbaff;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
+.eyebrow{display:inline-flex;align-items:center;gap:7px;color:#8dbaff;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
 .hero h2{font-size:clamp(26px,4vw,36px);letter-spacing:-1.1px;max-width:650px;margin-bottom:9px}
 .hero p{color:var(--muted);max-width:650px;margin:0;font-size:15px}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:24px 0 10px}
@@ -221,27 +221,27 @@ textarea{resize:vertical;min-height:190px;line-height:1.65}
 textarea::placeholder,input::placeholder{color:#65768a}
 textarea:focus,input:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(76,145,255,.14)}
 input[type=file]{padding:10px;color:var(--muted);font-size:13px}
-input[type=file]::file-selector-button{border:1px solid #3b526d;background:#1b2c40;color:#dceaff;border-radius:8px;padding:8px 11px;margin-right:12px;font:inherit;font-weight:650;cursor:pointer}
+input[type=file]::file-selector-button{border:1px solid #3b526d;background:#1b2c40;color:#dceaff;border-radius:8px;padding:8px 11px;margin-right:12px;font:inherit;font-weight:600;cursor:pointer}
 .helper{color:var(--muted);font-size:12px;margin:7px 0 0}
 .form-grid{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:14px;align-items:end}
 .form-grid label{margin-top:16px}
 .action-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px}
-button,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;background:linear-gradient(180deg,#4d96ff,#2878ed);color:white;border:1px solid rgba(145,190,255,.22);padding:12px 20px;border-radius:11px;cursor:pointer;font:inherit;font-size:14px;font-weight:750;line-height:1.2;text-decoration:none;box-shadow:0 7px 18px rgba(31,111,225,.18);transition:filter .15s,transform .15s}
+button,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;background:linear-gradient(180deg,#4d96ff,#2878ed);color:white;border:1px solid rgba(145,190,255,.22);padding:12px 20px;border-radius:11px;cursor:pointer;font:inherit;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;box-shadow:0 7px 18px rgba(31,111,225,.18);transition:filter .15s,transform .15s}
 button:hover,a.btn:hover{filter:brightness(1.08);text-decoration:none}
 button:active,a.btn:active{transform:translateY(1px)}
 a.btn.secondary,button.secondary{background:#172433;border:1px solid #34485f;color:#d8e7f8;box-shadow:none}
 .text-link{font-size:13px}
 .divider{height:1px;background:var(--line);margin:24px 0}
 .banner{background:rgba(242,189,98,.09);border:1px solid rgba(242,189,98,.25);color:#f1ca88;padding:12px 14px;border-radius:12px;font-size:13px;margin:0 0 18px}
-.warn{color:var(--warning);font-weight:650}
+.warn{color:var(--warning);font-weight:600}
 .ok{color:var(--success);font-weight:700}
 .table-wrap{overflow-x:auto;margin:16px 0 20px;border:1px solid var(--line);border-radius:13px}
 table{width:100%;min-width:650px;border-collapse:collapse;background:rgba(8,14,21,.28)}
-th{font-size:10px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:#8fa1b5;text-align:left;padding:13px 11px;border-bottom:1px solid var(--line);background:#111c28}
+th{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8fa1b5;text-align:left;padding:13px 11px;border-bottom:1px solid var(--line);background:#111c28}
 td{font-size:13px;padding:12px 11px;border-bottom:1px solid rgba(38,52,69,.72);vertical-align:middle}
 tr:last-child td{border-bottom:0}
-td select{font-weight:650;color:#b9d5ff;min-width:180px;padding:9px}
-td input{width:4.5rem;padding:8px;text-align:center;font-weight:650}
+td select{font-weight:600;color:#b9d5ff;min-width:180px;padding:9px}
+td input{width:4.5rem;padding:8px;text-align:center;font-weight:600}
 pre{background:#0b131d;border:1px solid var(--line);padding:16px;border-radius:12px;overflow:auto;font-size:12px;color:#c8d7e8}
 .small{color:var(--muted);font-size:12px}
 footer{margin-top:18px;padding:0 4px}
@@ -253,10 +253,10 @@ footer p{color:#718195;font-size:11px}
 .periods{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .periods a{padding:8px 13px;background:#172433;border:1px solid #34485f;border-radius:9px;font-size:12px}
 .periods a.active{background:var(--accent-soft);border-color:rgba(76,145,255,.55);color:#b9d5ff}
-@media(max-width:640px){body{padding:18px 12px 32px}.wrap{width:100%}header{margin-bottom:18px}h1{font-size:22px}.badge{font-size:9px;padding:5px 8px}main{padding:20px 16px;border-radius:17px}.hero h2{font-size:28px}.form-grid{grid-template-columns:1fr;gap:0}.action-row{align-items:stretch}.action-row button,.action-row a.btn{width:100%}.report-stats{gap:8px}.stat{padding:12px 10px}.stat strong{font-size:21px}.stat span{font-size:10px}}
+@media(max-width:640px){header{flex-wrap:wrap}.badge{order:3;margin-left:0}body{padding:18px 12px 32px}.wrap{width:100%}header{margin-bottom:18px}h1{font-size:22px}.badge{font-size:9px;padding:5px 8px}main{padding:20px 16px;border-radius:17px}.hero h2{font-size:28px}.form-grid{grid-template-columns:1fr;gap:0}.action-row{align-items:stretch}.action-row button,.action-row a.btn{width:100%}.report-stats{gap:8px}.stat{padding:12px 10px}.stat strong{font-size:21px}.stat span{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 `;
-const page=(lang,inner)=>`<!doctype html><html lang='${lang==="pt"?"pt-BR":"en"}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#090d12'><meta name='description' content='${lang==="pt"?"Importe treinos prescritos pelo seu coach, revise exercícios e organize suas rotinas no Hevy.":"Import your coach\'s workouts, review exercises, and organize your routines in Hevy."}'><title>${lang==="pt"?"CoachLink — seu treino, organizado no Hevy":"CoachLink — your training, organized in Hevy"}</title><style>${CSS}</style></head><body><div class='wrap'><header><span class='mark' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 1 0-5.6-5.6L11.6 7.6'/><path d='M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 1 0 5.6 5.6l1.8-1.8'/></svg></span><h1>CoachLink <span class='for-hevy'>for Hevy</span></h1><span class='badge'>${esc(t(lang,"badge"))}</span><nav class="language-switch" aria-label="Language"><a href="/language?lang=en">EN</a><span aria-hidden="true">·</span><a href="/language?lang=pt">PT-BR</a></nav></header><main>${inner}</main><footer><p class='small'>${esc(t(lang,"footer"))}</p></footer></div></body></html>`;
+const page=(lang,inner)=>`<!doctype html><html lang='${lang==="pt"?"pt-BR":"en"}' style='background:#090d12;color-scheme:dark'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#090d12'><meta name='description' content='${lang==="pt"?"Importe treinos prescritos pelo seu coach, revise exercícios e organize suas rotinas no Hevy.":"Import your coach\'s workouts, review exercises, and organize your routines in Hevy."}'><title>${lang==="pt"?"CoachLink — seu treino, organizado no Hevy":"CoachLink — your training, organized in Hevy"}</title><style>${CSS}</style></head><body><div class='wrap'><header><span class='mark' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 1 0-5.6-5.6L11.6 7.6'/><path d='M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 1 0 5.6 5.6l1.8-1.8'/></svg></span><h1>CoachLink <span class='for-hevy'>for Hevy</span></h1><span class='badge'>${esc(t(lang,"badge"))}</span><nav class="language-switch" aria-label="Language"><a href="/language?lang=en">EN</a><span aria-hidden="true">·</span><a href="/language?lang=pt">PT-BR</a></nav></header><main>${inner}</main><footer><p class='small'>${esc(t(lang,"footer"))}</p></footer></div><script>document.querySelectorAll('.language-switch a').forEach(a=>{a.href+='&return='+encodeURIComponent(location.pathname+location.search)})</script></body></html>`;
 const WEBHOOK_SEEN=new Set(); // best-effort idempotency per isolate; persist in KV later
 
 export default {
@@ -268,6 +268,8 @@ export default {
     const q=url.searchParams;
     if(["pt","en"].includes(q.get("lang"))) session.lang=q.get("lang");
     const lang=session.lang||"en";
+    session.csrf??=b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
+    const csrfField=`<input type='hidden' name='csrf' value='${session.csrf}'>`;
     const respond=async(body,status=200,ctype="text/html; charset=utf-8",extra={})=>{
       const headers={"Content-Type":ctype,...extra};
       if(c.sessionSecret) headers["Set-Cookie"]=
@@ -284,6 +286,7 @@ export default {
     }
 
     try{
+      if(request.method==="HEAD"&&(url.pathname==="/"||url.pathname==="/healthz")) return respond(null,200,"text/plain");
       if(url.pathname==="/healthz"&&request.method==="GET")
         return json({ok:true,mock_mode:c.mockMode,oauth_ready:Boolean(c.clientId&&c.clientSecret)});
 
@@ -295,13 +298,17 @@ export default {
       }
       if(url.pathname==="/oauth/callback"&&request.method==="GET"){
         if(!q.get("code")||q.get("state")!==session.oauth_state)
-          return respond(page(lang,"<p class='warn'>OAuth state/code inválido.</p>"),400);
+          return respond(page(lang,`<p class='warn'>${esc(t(lang,"oauth_error"))}</p><p><a href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`),400);
         session.tokens=await tokenRequest(c,{grant_type:"authorization_code",
           code:q.get("code"),redirect_uri:c.redirectUri});
         delete session.oauth_state;
         return redirect("/");
       }
-      if(url.pathname==="/auth/logout"){ delete session.tokens; return redirect("/"); }
+      if(url.pathname==="/auth/logout"&&request.method==="POST"){
+        const form=await request.formData();
+        if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p>`),403);
+        delete session.tokens; return redirect("/");
+      }
 
       if(url.pathname==="/hevy-webhook"&&request.method==="POST"){
         const raw=await request.text();
@@ -326,7 +333,7 @@ export default {
         if(!session.tokens) return redirect("/auth/login");
         const days=[7,15,30].includes(Number(q.get("days"))) ? Number(q.get("days")) : 7;
         session.tokens=await ensureFresh(c,session.tokens);
-        const cutoff=Date.now()-days*86400000, workouts=[]; let pageNo=1, pageCount=1;
+        const cutoff=Date.now()-2*days*86400000, workouts=[]; let pageNo=1, pageCount=1;
         while(pageNo<=pageCount && pageNo<=30){
           const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
           const batch=result.workouts||[]; workouts.push(...batch); pageCount=Number(result.page_count)||pageNo;
@@ -334,32 +341,33 @@ export default {
           pageNo++;
         }
         const report=buildWorkoutReport(workouts,days,new Date(),lang);
-        const content=`<section class="hero"><span class="eyebrow">${esc(t(lang,"report_eyebrow"))}</span><h2>${esc(t(lang,"report_title"))}</h2><p>${esc(t(lang,"report_intro"))}</p></section><div class="section-head"><h3>${esc(t(lang,"period"))}</h3><span class="section-note">${esc(t(lang,"hevy_history"))}</span></div><div class="periods"><a class="${days===7?"active":""}" href="/report?days=7">${esc(t(lang,"days7"))}</a><a class="${days===15?"active":""}" href="/report?days=15">${esc(t(lang,"days15"))}</a><a class="${days===30?"active":""}" href="/report?days=30">${esc(t(lang,"days30"))}</a></div><div class="report-stats"><div class="stat"><strong>${report.summary.sessions}</strong><span>${esc(t(lang,"sessions"))}</span></div><div class="stat"><strong>${report.summary.sets}</strong><span>${esc(t(lang,"sets"))}</span></div><div class="stat"><strong>${report.summary.exercises}</strong><span>${esc(t(lang,"exercises"))}</span></div></div><p class="small">${esc(t(lang,"volume_note"))}</p><label for="report-text">${esc(t(lang,"full_report"))}</label><textarea id="report-text" rows="22" readonly>${esc(report.text)}</textarea><div class="action-row"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById(&quot;report-text&quot;).value).then(()=>this.textContent=&quot;${esc(t(lang,"copied"))}&quot;)">${esc(t(lang,"copy_report"))}</button><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></div>`;
+        const content=`<section class="hero"><span class="eyebrow">${esc(t(lang,"report_eyebrow"))}</span><h2>${esc(t(lang,"report_title"))}</h2><p>${esc(t(lang,"report_intro"))}</p></section><div class="section-head"><h3>${esc(t(lang,"period"))}</h3><span class="section-note">${esc(t(lang,"hevy_history"))}</span></div><div class="periods"><a class="${days===7?"active":""}" href="/report?days=7">${esc(t(lang,"days7"))}</a><a class="${days===15?"active":""}" href="/report?days=15">${esc(t(lang,"days15"))}</a><a class="${days===30?"active":""}" href="/report?days=30">${esc(t(lang,"days30"))}</a></div><div class="report-stats"><div class="stat"><strong>${report.summary.sessions}</strong><span>${esc(t(lang,"sessions"))}</span></div><div class="stat"><strong>${report.summary.sets}</strong><span>${esc(t(lang,"sets"))}</span></div><div class="stat"><strong>${report.summary.exercises}</strong><span>${esc(t(lang,"exercises"))}</span></div></div><p class="small">${esc(t(lang,"volume_note"))}</p><label for="report-text">${esc(t(lang,"full_report"))}</label><textarea id="report-text" rows="22" readonly>${esc(report.text)}</textarea><div class="action-row"><button type="button" onclick="const ta=document.getElementById(&quot;report-text&quot;);const done=()=>this.textContent=&quot;${esc(t(lang,"copied"))}&quot;;const fail=()=>{ta.focus();ta.select();this.textContent=&quot;${esc(t(lang,"copy_failed"))}&quot;};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(ta.value).then(done).catch(fail)}else{try{ta.select();document.execCommand(&quot;copy&quot;)?done():fail()}catch(e){fail()}}">${esc(t(lang,"copy_report"))}</button><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></div>`;
         return respond(page(lang,content));
       }
       if(url.pathname==="/"&&request.method==="GET"){
         const connected=Boolean(session.tokens);
         const auth=connected
-          ?`<p><span class='ok'>✅ ${esc(t(lang,"connected"))}</span> · <a href='/auth/logout'>${esc(t(lang,"disconnect"))}</a></p>`
+          ?`<p><span class='ok'>✅ ${esc(t(lang,"connected"))}</span> · <form method='post' action='/auth/logout' style='display:inline'>${csrfField}<button class='text-link' style='background:none;border:0;box-shadow:none;min-height:0;padding:0;color:#8dbaff'>${esc(t(lang,"disconnect"))}</button></form></p>`
           :`<p><a class='btn' href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`;
         const banner=c.mockMode?`<p class='banner'>${esc(t(lang,"mock_banner"))}</p>`:"";
         return respond(page(lang,`${banner}<section class="hero"><span class="eyebrow">${esc(t(lang,"intro_eyebrow"))}</span><h2>${esc(t(lang,"intro_title"))}</h2><p>${esc(t(lang,"intro_text"))}</p></section><div class="status-row">${auth}</div><div class="section-head"><h3>${esc(t(lang,"import_title"))}</h3><span class="section-note">${esc(t(lang,"review_note"))}</span></div>
-          <form method='post' action='/preview' enctype='multipart/form-data'><label for="workout-text">${esc(t(lang,"paste_label"))}</label>
+          <form method='post' action='/preview' enctype='multipart/form-data'>${csrfField}<label for="workout-text">${esc(t(lang,"paste_label"))}</label>
           <textarea id='workout-text' name='text' rows='9' placeholder="${esc(t(lang,"paste_placeholder"))}"></textarea>
           <label for='week'>${esc(t(lang,"week_label"))}</label><select id='week' name='week'><option value='1'>${esc(t(lang,"week"))} 1</option><option value='2'>${esc(t(lang,"week"))} 2</option><option value='3'>${esc(t(lang,"week"))} 3</option><option value='4'>${esc(t(lang,"week"))} 4</option><option value='5'>${esc(t(lang,"week"))} 5</option><option value='6'>${esc(t(lang,"week"))} 6</option></select><p class='helper'>${esc(t(lang,"week_help"))}</p>
           <label for='workout-file'>${esc(t(lang,"file_label"))}</label><input id='workout-file' type='file' name='file' accept='.csv,.tsv,.txt'><div class="action-row"><button>${esc(t(lang,"preview_btn"))} →</button><a class="text-link" href='/report'>${esc(t(lang,"view_report"))} ↗</a></div></form><div class="divider"></div><p class="small">${esc(t(lang,"no_ai_note"))}</p>`));      }
 
       if(url.pathname==="/preview"&&request.method==="POST"){
         const form=await request.formData();
+        if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),403);
         let sourceText=String(form.get("text")||"").trim();
         const upload=form.get("file");
         const selectedWeek=Number(form.get("week")||1);
         if(upload && typeof upload==="object" && upload.size>0){
-          if(upload.size>2097152) return respond(page(lang,"Arquivo maior que 2 MB."),413);
-          try { sourceText=spreadsheetToCoachText(await upload.text(),upload.name||"treino.csv",selectedWeek); }
+          if(upload.size>2097152) return respond(page(lang,`<p class='warn'>${esc(t(lang,"file_too_large"))}</p>`),413);
+          try { sourceText=spreadsheetToCoachText(await upload.text(),upload.name||"treino.csv",selectedWeek,lang); }
           catch(err) { return respond(page(lang,esc(err.message||err)),400); }
         } else if(sourceText.includes("|") && /(?:Semana|Week)\\s*\\d+/i.test(sourceText)){
-          try { sourceText=spreadsheetToCoachText(sourceText,"treino.csv",selectedWeek); }
+          try { sourceText=spreadsheetToCoachText(sourceText,"treino.csv",selectedWeek,lang); }
           catch(err) { return respond(page(lang,esc(err.message||err)),400); }
         }
         let catalog,isMock;
@@ -387,7 +395,7 @@ export default {
         }).join("");
         return respond(page(lang,`<h2>${esc(t(lang,"preview_title"))}</h2>
           ${isMock?`<p class="banner">${esc(t(lang,"mock_banner"))}</p>`:""}
-          <form method='post' action='/approve'><label>${esc(t(lang,"routine_title"))}</label>
+          <form method='post' action='/approve'>${csrfField}<label>${esc(t(lang,"routine_title"))}</label>
           <input name='title' value="${esc(preview.title||"")}">
           <input type='hidden' name='count' value='${preview.exercises.length}'>
           <div class='table-wrap'><table><tr><th>${esc(t(lang,"col_coach"))}</th><th>${esc(t(lang,"col_match"))}</th><th>${esc(t(lang,"col_conf"))}</th><th>${esc(t(lang,"col_sets"))}</th><th>${esc(t(lang,"col_rest"))}</th></tr>${rows}</table></div>
@@ -396,15 +404,17 @@ export default {
 
       if(url.pathname==="/approve"&&request.method==="POST"){
         const form=await request.formData();
-        const count=+form.get("count")||0, approved=[];
+        if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),403);
+        const count=Math.min(100,Math.max(0,+form.get("count")||0)), approved=[];
         for(let i=0;i<count;i++){
           const [tid,...rest]=String(form.get(`ex_${i}`)||"").split("|");
           if(!tid) continue;
           approved.push({exercise_template_id:tid,match:rest.join("|"),
-            sets:+form.get(`sets_${i}`)||1,reps:String(form.get(`reps_${i}`)||""),
-            rest_seconds:form.get(`rest_${i}`)?+form.get(`rest_${i}`):null,
+            sets:Math.min(20,Math.max(1,+form.get(`sets_${i}`)||1)),reps:String(form.get(`reps_${i}`)||""),
+            rest_seconds:form.get(`rest_${i}`)?Math.min(3600,Math.max(0,+form.get(`rest_${i}`)||0)):null,
             notes:String(form.get(`notes_${i}`)||"")||null});
         }
+        if(!approved.length) return respond(page(lang,`<p class='warn'>${esc(t(lang,"empty_approve"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),400);
         const payload=buildRoutinePayload(String(form.get("title")||""),approved);
         if(c.mockMode||!session.tokens)
           return respond(page(lang,`<p>${esc(t(lang,"dry_run"))}</p><pre>${esc(JSON.stringify(payload,null,2))}</pre><p><a href='/'>${esc(t(lang,"back"))}</a></p>`));
@@ -415,9 +425,9 @@ export default {
         return respond(page(lang,`<p class='ok'>✅ ${esc(t(lang,"created"))}</p><pre>${esc(JSON.stringify(result,null,2).slice(0,2000))}</pre><p><a href='/'>${esc(t(lang,"back"))}</a></p>`));
       }
 
-      return respond(page(lang,"<p>404</p>"),404);
+      return respond(page(lang,`<p>${esc(t(lang,"not_found"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),404);
     }catch(err){
-      return respond(page(lang,`<p class='warn'>${esc(err.message||err)}</p>`),502);
+      return respond(page(lang,`<p class='warn'>${esc(t(lang,"generic_error"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),502);
     }
   },
 };
