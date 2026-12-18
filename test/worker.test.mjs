@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import worker, { parseCoachText, buildPreview, buildRoutinePayload } from "../src/index.ts";
 
-const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only" };
+const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only", HEVY_CLIENT_SECRET: "test-client-secret" };
 const req = (path, init) => worker.fetch(new Request("https://coachlink.evertonlima.net" + path, init), ENV);
 
 test("parser extracts sets/reps/rest PT+EN", () => {
@@ -31,13 +32,16 @@ test("routine payload shape", () => {
 
 test("healthz + home + webhook + oauth redirect", async () => {
   const h = await (await req("/healthz")).json();
-  assert.equal(h.ok, true); assert.equal(h.mock_mode, true); assert.equal(h.oauth_ready, false);
+  assert.equal(h.ok, true); assert.equal(h.mock_mode, true); assert.equal(h.oauth_ready, true);
   const home = await req("/");
   assert.equal(home.status, 200);
   assert.match(await home.text(), /CoachLink/);
-  const wh = await req("/hevy-webhook", { method: "POST", body: JSON.stringify({ workout_id: "w1" }),
-    headers: { "Content-Type": "application/json" } });
-  assert.deepEqual(await wh.json(), { ok: true, duplicate: false, workout_id: "w1" });
+  const payload = JSON.stringify({ type: "workout.created", workoutId: "w1", userId: "u1" });
+  const signature = createHmac("sha256", ENV.HEVY_CLIENT_SECRET).update(payload).digest("hex");
+  const wh = await req("/hevy-webhook", { method: "POST", body: payload,
+    headers: { "Content-Type": "application/json", "Hevy-Signature": `sha256=${signature}` } });
+  assert.equal(wh.status, 200);
+  assert.deepEqual(await wh.json(), { ok: true, duplicate: false, workout_id: "w1", user_id: "u1" });
   const login = await req("/auth/login");
   assert.equal(login.status, 302);
   assert.match(login.headers.get("Location"), /^https:\/\/hevy\.com\/oauth\/authorize\?/);
