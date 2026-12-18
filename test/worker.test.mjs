@@ -104,6 +104,9 @@ test("preview offers manual catalog search + create option; approve dry-run keep
   assert.match(html, /ex-search/);
   assert.match(html, /preview-row/);
   assert.match(html, /rx-cell/);
+  assert.match(html, /\.rx-cell\{[^}]*align-items:end/);
+  assert.match(html, /\.rx-field label\{[^}]*white-space:nowrap/);
+  assert.doesNotMatch(html, /Descanso \(s\)|Rest \(s\)/);
   assert.match(html, /ex-clear/);
   assert.match(html, /role='listbox'/);
   assert.match(html, /catalog-data/);
