@@ -80,19 +80,19 @@ Nunca coloque secrets em `wrangler.jsonc`, no código, em commits, issues ou log
 
 ## Estado atual (app v0.2, mock ligado)
 
-- `GET /`: home bilíngue PT/EN — colar o treino do coach, preview aprovável.
+- `GET /`: home bilíngue PT/EN — colar o treino do coach ou enviar CSV/TSV (até 2 MB), com preview aprovável.
 - `GET /auth/login`: inicia o OAuth do Hevy (state anti-CSRF).
 - `GET /oauth/callback`: valida `state`, troca o code por tokens (refresh automático).
 - `POST /preview` / `POST /approve`: estrutura o texto, casa exercícios com o
   catálogo (confiança + alternativas) e, aprovado, cria a rotina no Hevy.
-- `POST /hevy-webhook`: valida HMAC se `HEVY_WEBHOOK_SECRET` estiver setado,
-  idempotente por workout id.
+- `POST /hevy-webhook`: valida `Hevy-Signature` com HMAC-SHA256 usando `HEVY_CLIENT_SECRET` e lê `workoutId`/`userId`. O ACK está implementado; processamento exige persistência de tokens e idempotência durável ainda pendentes.
 - `GET /healthz`: `{"ok":true,"mock_mode":true,"oauth_ready":...}`.
 - Sessão em cookie AES-GCM HttpOnly; token nunca vai pro cliente em claro.
 - `COACHLINK_MOCK_MODE=1` (vars no `wrangler.jsonc`): dry-run — aprovar mostra
   o payload exato e **não escreve** no Hevy. Virar pra `0` + redeploy depois
   de testar o OAuth ponta a ponta. Detalhes em `DEPLOY.md`.
-- Testes: `npm test` (5/5).
+- Importação de planilha: CSV/TSV com cabeçalhos reconhecidos em português/inglês; não usa IA. XLSX direto depende de validar uma amostra real do Antifofista.
+- Testes: `npm test` (inclui parser de planilha e webhook assinado).
 
 ## Próximas etapas
 
