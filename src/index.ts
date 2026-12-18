@@ -1,4 +1,5 @@
 import { spreadsheetToCoachText } from "./spreadsheet.ts";
+import { buildWorkoutReport } from "./report.ts";
 // @ts-nocheck — plain-JS Worker (zero deps); types added incrementally.
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
@@ -279,6 +280,21 @@ export default {
         return json({ok:true,duplicate,workout_id:wid,user_id:uid});
       }
 
+      if(url.pathname==="/report"&&request.method==="GET"){
+        if(!session.tokens) return redirect("/auth/login");
+        const days=[7,15,30].includes(Number(q.get("days"))) ? Number(q.get("days")) : 7;
+        session.tokens=await ensureFresh(c,session.tokens);
+        const cutoff=Date.now()-days*86400000, workouts=[]; let pageNo=1, pageCount=1;
+        while(pageNo<=pageCount && pageNo<=30){
+          const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+          const batch=result.workouts||[]; workouts.push(...batch); pageCount=Number(result.page_count)||pageNo;
+          if(batch.length && Math.min(...batch.map(w=>Date.parse(w.start_time)||0))<cutoff) break;
+          pageNo++;
+        }
+        const report=buildWorkoutReport(workouts,days);
+        const content=`<h2>Relatório para seu treinador</h2><p>Escolha o período:</p><p><a class="btn" href="/report?days=7">7 dias</a> <a class="btn" href="/report?days=15">15 dias</a> <a class="btn" href="/report?days=30">30 dias</a></p><p class="small">Dados do histórico do Hevy. Volume estimado = carga × repetições, excluindo aquecimentos.</p><p><strong>${report.summary.sessions}</strong> treinos · <strong>${report.summary.sets}</strong> séries · <strong>${report.summary.exercises}</strong> exercícios</p><label for="report-text">Relatório pronto para compartilhar</label><textarea id="report-text" rows="22" readonly>${esc(report.text)}</textarea><p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById(&quot;report-text&quot;).value).then(()=>this.textContent=&quot;Copiado!&quot;)">Copiar relatório</button></p><p><a href="/">← Voltar</a></p>`;
+        return respond(page(lang,content));
+      }
       if(url.pathname==="/"&&request.method==="GET"){
         const connected=Boolean(session.tokens);
         const auth=connected
@@ -296,9 +312,13 @@ export default {
         const form=await request.formData();
         let sourceText=String(form.get("text")||"").trim();
         const upload=form.get("file");
+        const selectedWeek=Number(form.get("week")||1);
         if(upload && typeof upload==="object" && upload.size>0){
           if(upload.size>2097152) return respond(page(lang,"Arquivo maior que 2 MB."),413);
-          try { sourceText=spreadsheetToCoachText(await upload.text(),upload.name||"treino.csv"); }
+          try { sourceText=spreadsheetToCoachText(await upload.text(),upload.name||"treino.csv",selectedWeek); }
+          catch(err) { return respond(page(lang,esc(err.message||err)),400); }
+        } else if(sourceText.includes("|") && /(?:Semana|Week)\\s*\\d+/i.test(sourceText)){
+          try { sourceText=spreadsheetToCoachText(sourceText,"treino.csv",selectedWeek); }
           catch(err) { return respond(page(lang,esc(err.message||err)),400); }
         }
         let catalog,isMock;
