@@ -1,100 +1,119 @@
+<div align="center">
+
 # CoachLink for Hevy
 
-Aplicação web em desenvolvimento para o concurso Hevy Labs.
+**Your coach's plan, ready in Hevy.**
 
-## Infraestrutura
+Import prescribed workouts, review exercise matches, create routines, and turn training history into a coach-ready report.
 
-- Runtime: Cloudflare Workers
-- Deploy: Cloudflare Workers Builds (integração GitHub)
-- Domínio: https://coachlink.evertonlima.net
-- Repositório: https://github.com/evertoncerqueira/coachlink-for-hevy
-- Branch de produção: `master`
-- Entrada: `src/index.ts`
+[Live app](https://coachlink.evertonlima.net/) · [Documentation](.ia/README.md) · [Deployment](DEPLOY.md)
 
-## Requisitos
+![Cloudflare Workers](https://img.shields.io/badge/runtime-Cloudflare%20Workers-f38020?logo=cloudflare&logoColor=white)
+![Status](https://img.shields.io/badge/status-in%20development-orange)
 
-- Node.js 24+
-- npm
-- Conta Cloudflare com Workers habilitado
+</div>
 
-## Desenvolvimento local
+---
+
+## Why CoachLink?
+
+Training plans often arrive as WhatsApp messages, copied tables or spreadsheets. Re-entering every exercise by hand in Hevy is repetitive and makes it easy to lose details.
+
+CoachLink is an independent companion that bridges that gap:
+1. Bring in the workout your coach prescribed.
+2. Parse sets, reps, rest periods and exercise names.
+3. Review the proposed Hevy exercise matches and correct them when needed.
+4. Approve the routine before it is sent to Hevy.
+5. Review recent training history in a concise report you can share with your coach.
+
+Guiding principle: **simple, deterministic and reviewable**. The import flow does not require generative AI.
+
+## Features
+
+### Workout import
+- Paste plain-text workout prescriptions.
+- Paste Markdown-style tables, including weekly columns such as Semana 1 and Semana 2.
+- Upload CSV, TSV or TXT files (up to 2 MB).
+- Select the week to import.
+- Match exercise names using aliases, exact matching and fuzzy similarity.
+- Review confidence, alternatives, sets, reps and rest before approval.
+
+### Hevy integration
+- OAuth authorization flow.
+- Reads Hevy's exercise catalog.
+- Creates a routine after explicit approval when live mode is enabled.
+- Uses an encrypted HttpOnly session cookie for the current token/session model.
+
+### Training report
+- Reads workout history from Hevy on demand.
+- Supports 7-, 15- and 30-day windows.
+- Summarizes sessions, valid sets, estimated volume and exercise-level activity.
+- Excludes warm-up sets from set and volume totals.
+- Produces a copyable text report.
+
+### Language
+English-default and EN / PT-BR switching are being implemented in [PR #2](https://github.com/evertoncerqueira/coachlink-for-hevy/pull/2). Do not assume the language changes are live until that PR is merged and deployed.
+
+## Current status and limitations
+
+**Development and validation stage.** PR #1 delivered the import/report foundation to master. PR #2 contains the language work and is not yet part of production at this documentation snapshot.
+
+- COACHLINK_MOCK_MODE=1 is configured in wrangler.jsonc. Approval shows the payload and does not create a routine in the Hevy account.
+- XLSX upload is not supported. Export as CSV UTF-8 or copy the table.
+- The webhook validates HMAC and acknowledges supported events; it does not fetch workout details or generate reports.
+- Webhook duplicate detection is in-memory and not durable.
+- OAuth tokens are held in an encrypted session cookie, not a persistent server-side token store.
+- Generated report body is still Portuguese; UI localization is not yet complete.
+- Run tests and validation before production promotion.
+
+## Quick start
+
+Requirements: Node.js 24+, npm and a Cloudflare account for deployment.
 
 ```bash
 npm install
 cp .env.example .dev.vars
-# Preencha .dev.vars somente com valores de desenvolvimento, se necessário.
 npm run dev
 ```
 
-O arquivo `.dev.vars` é ignorado pelo Git. Nunca commite credenciais.
+Run tests:
 
-## Deploy manual
+```bash
+npm test
+```
 
-Autentique o Wrangler na conta Cloudflare e execute:
+Manual deployment:
 
 ```bash
 npx wrangler login
 npm run deploy
 ```
 
-O domínio personalizado configurado em `wrangler.jsonc` será associado ao Worker pela integração de domínio customizado do Cloudflare, desde que a zona `evertonlima.net` esteja ativa na mesma conta Cloudflare e o usuário tenha permissões suficientes.
+See [DEPLOY.md](DEPLOY.md) and [.ia/operations.md](.ia/operations.md).
 
-## Deploy contínuo pelo GitHub
+## Project structure
 
-No Cloudflare Dashboard:
-
-1. Acesse Workers & Pages e crie uma aplicação Worker conectada ao Git.
-2. Selecione este repositório e a branch `master`.
-3. Configure o comando de deploy como `npx wrangler deploy`.
-4. Não é necessário comando de build (Worker zero-dependências).
-5. Confirme que o projeto está usando o arquivo `wrangler.jsonc` deste repositório.
-
-Cada push na branch `master` dispara um deploy.
-
-## Secrets de produção
-
-Configure no painel do Worker, em Settings > Variables and Secrets:
-
-- `HEVY_CLIENT_ID`
-- `HEVY_CLIENT_SECRET`
-- `HEVY_REDIRECT_URI` (texto, não é credencial)
-- `COACHLINK_SESSION_SECRET` (string aleatória longa, criptografa o cookie de sessão)
-
-Ou via Wrangler, individualmente:
-
-```bash
-npx wrangler secret put HEVY_CLIENT_ID
-npx wrangler secret put HEVY_CLIENT_SECRET
-npx wrangler secret put HEVY_REDIRECT_URI
+```text
+.
+├── .ia/                  # Product, architecture, decisions, status and AI handoff
+├── src/
+│   ├── index.ts          # Worker, routes, OAuth, parser/matcher and UI
+│   ├── spreadsheet.ts    # CSV/TSV/Markdown table parsing
+│   └── report.ts         # Workout report aggregation
+├── test/                 # Node built-in tests
+├── wrangler.jsonc        # Cloudflare Worker configuration
+├── DEPLOY.md             # Deployment and secrets
+└── package.json
 ```
 
-Valor esperado para `HEVY_REDIRECT_URI`:
+## Documentation
 
-```
-https://coachlink.evertonlima.net/oauth/callback
-```
+Start at [.ia/README.md](.ia/README.md). The .ia directory contains product motivation, functional specification, architecture, data flows, testing, operations, project status, AI handoff and ADRs.
 
-Nunca coloque secrets em `wrangler.jsonc`, no código, em commits, issues ou logs.
+## Independence
 
-## Estado atual (app v0.2, mock ligado)
+CoachLink is an independent project and is not affiliated with, endorsed by or sponsored by Hevy. Hevy and related marks belong to their respective owners. Use of the Hevy API is subject to applicable developer terms.
 
-- `GET /`: colar texto ou tabela Markdown copiada do WhatsApp/Antifofista; selecionar a semana e revisar a prévia antes de criar a rotina. Também aceita CSV/TSV (até 2 MB).
-- `GET /auth/login`: inicia o OAuth do Hevy (state anti-CSRF).
-- `GET /oauth/callback`: valida `state`, troca o code por tokens (refresh automático).
-- `POST /preview` / `POST /approve`: estrutura o texto, casa exercícios com o
-  catálogo (confiança + alternativas) e, aprovado, cria a rotina no Hevy.
-- `GET /report?days=7|15|30`: consulta o histórico de treinos do Hevy e gera relatório copiável para o treinador, com frequência, séries, volume estimado e resumo por exercício. Não exige processamento por webhook.
-- `GET /healthz`: `{"ok":true,"mock_mode":true,"oauth_ready":...}`.
-- Sessão em cookie AES-GCM HttpOnly; token nunca vai pro cliente em claro.
-- `COACHLINK_MOCK_MODE=1` (vars no `wrangler.jsonc`): dry-run — aprovar mostra
-  o payload exato e **não escreve** no Hevy. Virar pra `0` + redeploy depois
-  de testar o OAuth ponta a ponta. Detalhes em `DEPLOY.md`.
-- Importação de tabelas: suporta tabela Markdown copiada do chat/WhatsApp com colunas Semana 1, Semana 2 etc.; CSV/TSV também é aceito. XLSX direto ainda não é suportado.
-- Testes: `npm test` (inclui parser de planilha e webhook assinado).
+## License
 
-## Próximas etapas
-
-1. Testar OAuth + preview + approve (mock) na conta do Everton.
-2. Desligar o mock e criar a primeira rotina real.
-3. Pedir a review da integração no Developer Portal (destrava >10 contas).
-4. Validar relatório com dados reais da conta e aprimorar comparação planejado × realizado.
+No open-source license has been declared. Unless a license is added, treat the repository as all-rights-reserved.
