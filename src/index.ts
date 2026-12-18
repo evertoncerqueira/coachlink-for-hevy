@@ -1,3 +1,4 @@
+import { spreadsheetToCoachText } from "./spreadsheet.ts";
 // @ts-nocheck — plain-JS Worker (zero deps); types added incrementally.
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
@@ -287,19 +288,26 @@ export default {
         const banner=c.mockMode?`<p class='banner'>${esc(t(lang,"mock_banner"))}</p>`:"";
         return respond(page(lang,`${banner}${auth}
           <p>${esc(t(lang,"tagline"))} · <a href='/?lang=pt'>PT</a> | <a href='/?lang=en'>EN</a></p>
-          <form method='post' action='/preview'><label>${esc(t(lang,"paste_label"))}</label>
+          <form method='post' action='/preview' enctype='multipart/form-data'><label>${esc(t(lang,"paste_label"))}</label>
           <textarea name='text' rows='10' placeholder="${esc(t(lang,"paste_placeholder"))}"></textarea>
-          <p><button>${esc(t(lang,"preview_btn"))}</button></p></form>`));
+          <label for='workout-file'>Importar planilha CSV/TSV</label><input id='workout-file' type='file' name='file' accept='.csv,.tsv,.txt'><p class='small'>Exporte do Excel ou Google Sheets como CSV UTF-8. A importação usa regras, sem IA.</p><p><button>${esc(t(lang,"preview_btn"))}</button></p></form>`));
       }
 
       if(url.pathname==="/preview"&&request.method==="POST"){
         const form=await request.formData();
+        let sourceText=String(form.get("text")||"").trim();
+        const upload=form.get("file");
+        if(upload && typeof upload==="object" && upload.size>0){
+          if(upload.size>2097152) return respond(page(lang,"Arquivo maior que 2 MB."),413);
+          try { sourceText=spreadsheetToCoachText(await upload.text(),upload.name||"treino.csv"); }
+          catch(err) { return respond(page(lang,esc(err.message||err)),400); }
+        }
         let catalog,isMock;
         if(session.tokens&&!c.mockMode){
           session.tokens=await ensureFresh(c,session.tokens);
           catalog=await exerciseCatalog(c,session.tokens); isMock=false;
         } else { catalog=mockCatalog(); isMock=true; }
-        const preview=buildPreview(String(form.get("text")||""),catalog);
+        const preview=buildPreview(sourceText,catalog);
         if(!preview.exercises.length)
           return respond(page(lang,`<p class='warn'>${esc(t(lang,"no_exercises"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`));
         const rows=preview.exercises.map((ex,i)=>{
