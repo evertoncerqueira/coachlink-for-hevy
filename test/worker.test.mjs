@@ -142,3 +142,94 @@ test("routine folder selector + payload folder_id", async () => {
       rest_0: "90", notes_0: "", folder_id: "create", new_folder_title: "Antifofista Semana 6" }) });
   assert.match(await approve.text(), /new-folder:Antifofista Semana 6/);
 });
+
+test("PT names match official EN catalog, not user's custom PT exercises", () => {
+  // Real Hevy catalog shape: official templates in English (is_custom:false)
+  // mixed with the account's own PT custom exercises (is_custom:true).
+  const catalog = [
+    { id: "custom-supino", title: "Supino Reto (Halter)", is_custom: true },
+    { id: "79D0BB3A", title: "Bench Press (Barbell)", is_custom: false },
+    { id: "3601968B", title: "Bench Press (Dumbbell)", is_custom: false },
+    { id: "custom-rosca", title: "Rosca Direta (Cabo)", is_custom: true },
+    { id: "off-curl", title: "Bicep Curl (Barbell)", is_custom: false },
+    { id: "off-lat", title: "Lat Pulldown (Cable)", is_custom: false },
+    { id: "off-legpress", title: "Leg Press (Machine)", is_custom: false },
+    { id: "off-legext", title: "Leg Extension (Machine)", is_custom: false },
+    { id: "off-seatedcurl", title: "Seated Leg Curl (Machine)", is_custom: false },
+    { id: "off-lyingcurl", title: "Lying Leg Curl (Machine)", is_custom: false },
+    { id: "off-rdl", title: "Romanian Deadlift (Barbell)", is_custom: false },
+    { id: "off-calf", title: "Standing Calf Raise", is_custom: false },
+    { id: "off-crunch", title: "Crunch (Machine)", is_custom: false },
+    { id: "off-shoulder", title: "Shoulder Press (Dumbbell)", is_custom: false },
+    { id: "off-lat-raise", title: "Lateral Raise (Dumbbell)", is_custom: false },
+    { id: "off-triceps", title: "Triceps Rope Pushdown", is_custom: false },
+    { id: "off-squat", title: "Squat (Barbell)", is_custom: false },
+    { id: "off-row", title: "Bent Over Row (Barbell)", is_custom: false },
+    { id: "off-fly", title: "Chest Fly (Dumbbell)", is_custom: false },
+    { id: "off-revfly", title: "Rear Delt Reverse Fly (Dumbbell)", is_custom: false },
+  ];
+  const prev = buildPreview([
+    "Treino D",
+    "Desenvolvimento com Halteres 4x8-10 descanso 90s",
+    "Elevação Lateral 3x12-15 descanso 45s",
+    "Crucifixo Invertido 3x12 descanso 60s",
+    "Rosca Direta 3x10 descanso 60s",
+    "Tríceps Corda 3x12 descanso 45s",
+    "Supino Reto 4x8",
+    "Puxada Alta 3x10",
+    "Remada Curvada 3x10",
+    "Agachamento Livre 4x6",
+    "Leg Press 45 3x12",
+    "Cadeira Extensora 3x12",
+    "Cadeira Flexora 3x12",
+    "Mesa Flexora 3x10",
+    "Stiff 3x10",
+    "Panturrilha em Pé 4x15",
+    "Abdominal Máquina 3x12",
+    "Crucifixo 3x12",
+  ].join("\n"), catalog);
+  const byRaw = Object.fromEntries(prev.exercises.map(e => [e.raw_name, e]));
+  const expected = {
+    "Desenvolvimento com Halteres": "off-shoulder",
+    "Elevação Lateral": "off-lat-raise",
+    "Crucifixo Invertido": "off-revfly",
+    "Rosca Direta": "off-curl",
+    "Tríceps Corda": "off-triceps",
+    "Supino Reto": "79D0BB3A",
+    "Puxada Alta": "off-lat",
+    "Remada Curvada": "off-row",
+    "Agachamento Livre": "off-squat",
+    "Leg Press": "off-legpress",
+    "Cadeira Extensora": "off-legext",
+    "Cadeira Flexora": "off-seatedcurl",
+    "Mesa Flexora": "off-lyingcurl",
+    "Stiff": "off-rdl",
+    "Panturrilha em Pé": "off-calf",
+    "Abdominal Máquina": "off-crunch",
+    "Crucifixo": "off-fly",
+  };
+  for (const [raw, id] of Object.entries(expected)) {
+    assert.equal(byRaw[raw].exercise_template_id, id, raw);
+    assert.equal(byRaw[raw].is_custom, false, raw);
+    assert.equal(byRaw[raw].needs_check, false, raw);
+  }
+});
+
+test("no reasonable match -> match null (no silent fuzzy/custom pick)", () => {
+  const prev = buildPreview("Treino X\nExercício Inventado do Coach 3x10",
+    [{ id: "a", title: "Bench Press (Barbell)", is_custom: false }]);
+  assert.equal(prev.exercises[0].match, null);
+  assert.equal(prev.exercises[0].exercise_template_id, null);
+  assert.equal(prev.exercises[0].needs_check, true);
+});
+
+test("approve with unresolved exercise is blocked with clear message", async () => {
+  const home = await req("/");
+  const cookie = home.headers.get("Set-Cookie").split(";")[0];
+  const csrf = (await home.text()).match(/name='csrf' value='([^']+)'/)[1];
+  const approve = await req("/approve", { method: "POST", headers: { Cookie: cookie },
+    body: new URLSearchParams({ csrf, title: "Treino X", count: "1", ex_0: "",
+      raw_0: "Exercício Inventado do Coach", sets_0: "3", reps_0: "10", rest_0: "", notes_0: "" }) });
+  assert.equal(approve.status, 400);
+  assert.match(await approve.text(), /Exercício Inventado do Coach/);
+});

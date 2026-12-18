@@ -12,6 +12,9 @@ All notable project changes are documented here. This project is under active de
 - Project knowledge base under .ia/: product overview/specification, architecture, data flows, testing, operations, status, AI handoff and ADRs.
 - Architecture Decision Records for deterministic parsing, human approval, on-demand reporting, Cloudflare Worker runtime and mock-mode safety.
 
+### Fixed
+- PT exercise names now match Hevy's official English catalog instead of the account's own PT custom exercises: comprehensive PT→EN alias dictionary (supino, puxada, remada, rosca, tríceps, elevação, desenvolvimento, leg press, cadeira extensora/flexora, mesa flexora, stiff, panturrilha, crucifixo, abdominal, …) with official titles tried before PT fallbacks, official templates preferred over `is_custom` ones in alias/exact/fuzzy matching and manual search, PT keywords in catalog search (typing "supino" finds "Bench Press"), custom matches badged "personalizado/custom" in the preview, and exercises with no reasonable match are no longer auto-picked — the preview forces an explicit choice (search or create custom) and approval is blocked with a clear message until resolved.
+
 ### Changed
 - Preview redesigned as Hevy-style exercise cards: aligned sets/reps/rest cells with clear labels, confidence chip, comfortable manual-search field with clear button, and a proper autocomplete dropdown (equipment/muscle meta when available, separator before "create new exercise", internal scroll, Esc/outside-click close, arrow-key navigation); responsive single-column cards on mobile.
 - Reworked README with product motivation, feature overview, current limitations, quick start and documentation links.
