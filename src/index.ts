@@ -40,8 +40,8 @@ const ALIASES = {
 };
 
 const STRINGS = {
-  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso (s)",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy.",oauth_error:"Estado/código OAuth inválido. Tente conectar novamente.",file_too_large:"Arquivo maior que 2 MB.",copy_failed:"Não foi possível copiar automaticamente — selecione o texto e copie manualmente.",generic_error:"Algo deu errado ao falar com o Hevy. Tente novamente em instantes.",empty_approve:"Nenhum exercício válido para aprovar. Volte e confira a prévia.",csrf_error:"Sessão expirada ou formulário inválido. Volte ao início e tente novamente.",not_found:"Página não encontrada.",search_exercise:"Buscar outro exercício no catálogo…",create_new:"Criar novo exercício",create_scope_error:"Para criar um exercício novo, reconecte o Hevy concedendo a permissão de criar exercícios (modify-exercise). Depois refaça a prévia.",reconnect:"Reconectar com o Hevy",created_exercise:"Exercício criado",folder_label:"Pasta da rotina",folder_none:"Sem pasta (My Routines)",folder_new:"Criar nova pasta…",folder_new_placeholder:"Nome da nova pasta"},
-  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest (s)",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy.",oauth_error:"Invalid OAuth state/code. Please try connecting again.",file_too_large:"File is larger than 2 MB.",copy_failed:"Automatic copy failed — select the text and copy it manually.",generic_error:"Something went wrong talking to Hevy. Please try again shortly.",empty_approve:"No valid exercises to approve. Go back and review the preview.",csrf_error:"Session expired or invalid form. Go back to the start and try again.",not_found:"Page not found.",search_exercise:"Search the catalog for another exercise…",create_new:"Create new exercise",create_scope_error:"To create a new exercise, reconnect Hevy granting the create-exercise permission (modify-exercise). Then rebuild the preview.",reconnect:"Reconnect with Hevy",created_exercise:"Exercise created",folder_label:"Routine folder",folder_none:"No folder (My Routines)",folder_new:"Create new folder…",folder_new_placeholder:"New folder name"},
+  pt:{badge:"Companion independente",report_eyebrow:"VISÃO DO TREINO",report_title:"Relatório de treino",report_intro:"Um resumo claro da sua atividade de treino, pronto para compartilhar com seu treinador.",period:"Período analisado",hevy_history:"Histórico de treinos do Hevy",days7:"7 dias",days15:"15 dias",days30:"30 dias",sessions:"Treinos realizados",sets:"Séries válidas",exercises:"Exercícios",volume_note:"Volume estimado = carga × repetições; séries de aquecimento são excluídas.",full_report:"Relatório completo",copy_report:"Copiar relatório",copied:"Copiado!",home:"Voltar ao início",week:"Semana",view_report:"Ver relatório de treino",intro_eyebrow:"SEU TREINO, SEM COMPLICAÇÃO",intro_title:"O treino do seu coach, pronto no Hevy.",intro_text:"Traga a prescrição do seu treinador para o Hevy. Revise cada exercício e série antes de adicionar qualquer coisa à sua conta.",import_title:"Importar treino",review_note:"Revise antes de salvar",week_label:"Semana do treino (para tabelas semanais)",week_help:"Cole uma tabela do WhatsApp/Antifofista e escolha a semana que deseja importar.",file_label:"Ou envie um arquivo CSV/TSV",no_ai_note:"Sem necessidade de IA. Revise a prévia antes de criar sua rotina.",tagline:"Cole o treino do seu coach. Aprove. Ele entra no Hevy.",connect:"Conectar com o Hevy",connected:"Hevy conectado",disconnect:"Desconectar",mock_banner:"Modo demonstração: nada é escrito na sua conta; a aprovação mostra o payload exato.",paste_label:"Texto do treino do coach",paste_placeholder:"Treino A - Peito e tríceps\nSupino inclinado halter 3x8-12 descanso 60s\nTríceps corda 3x12",preview_btn:"Montar preview",preview_title:"Confira antes de criar — você aprova cada exercício",routine_title:"Título da rotina",col_coach:"Coach escreveu",col_match:"Exercício no Hevy",col_conf:"Confiança",col_sets:"Séries × reps",col_rest:"Descanso (s)",approve_btn:"Aprovar e criar rotina no Hevy",dry_run:"Dry-run (mock): este é o payload que seria enviado ao Hevy.",created:"Rotina criada no Hevy!",low_conf:"confira",no_exercises:"Não encontrei exercícios com séries×reps nesse texto. Ex.: “Supino 3x10”.",back:"← Novo treino",footer:"CoachLink é um companion independente, sem afiliação ou endosso do Hevy.",oauth_error:"Estado/código OAuth inválido. Tente conectar novamente.",file_too_large:"Arquivo maior que 2 MB.",copy_failed:"Não foi possível copiar automaticamente — selecione o texto e copie manualmente.",generic_error:"Algo deu errado ao falar com o Hevy. Tente novamente em instantes.",empty_approve:"Nenhum exercício válido para aprovar. Volte e confira a prévia.",csrf_error:"Sessão expirada ou formulário inválido. Volte ao início e tente novamente.",not_found:"Página não encontrada.",search_exercise:"Buscar outro exercício no catálogo…",create_new:"Criar novo exercício",create_scope_error:"Para criar um exercício novo, reconecte o Hevy concedendo a permissão de criar exercícios (modify-exercise). Depois refaça a prévia.",reconnect:"Reconectar com o Hevy",created_exercise:"Exercício criado",folder_label:"Pasta da rotina",folder_none:"Sem pasta (My Routines)",folder_new:"Criar nova pasta…",folder_new_placeholder:"Nome da nova pasta",sets_label:"Séries",reps_label:"Reps",rest_label:"Descanso (s)",clear_search:"Limpar busca",no_results:"Nenhum exercício encontrado"},
+  en:{badge:"Independent companion",report_eyebrow:"TRAINING OVERVIEW",report_title:"Training report",report_intro:"A clear summary of your training activity, ready to share with your coach.",period:"Reporting period",hevy_history:"Hevy workout history",days7:"7 days",days15:"15 days",days30:"30 days",sessions:"Workouts completed",sets:"Valid sets",exercises:"Exercises",volume_note:"Estimated volume = weight × reps; warm-up sets are excluded.",full_report:"Full report",copy_report:"Copy report",copied:"Copied!",home:"Back to home",week:"Week",view_report:"View training report",intro_eyebrow:"YOUR TRAINING, SIMPLIFIED",intro_title:"Your coach’s plan, ready in Hevy.",intro_text:"Bring your coach’s workout into Hevy. Review every exercise and prescription before anything is added to your account.",import_title:"Import a workout",review_note:"Review before saving",week_label:"Training week (for weekly tables)",week_help:"Paste a table from WhatsApp/Antifofista and choose the week you want to import.",file_label:"Or upload a CSV/TSV file",no_ai_note:"No AI required. Review the preview before creating your routine.",tagline:"Paste your coach's workout. Approve it. It lands in Hevy.",connect:"Connect with Hevy",connected:"Hevy connected",disconnect:"Disconnect",mock_banner:"Demo mode: nothing is written to your account; approval shows the exact payload.",paste_label:"Your coach's workout text",paste_placeholder:"Push day\nIncline bench press 3x8-12 rest 60s\nTriceps rope pushdown 3x12",preview_btn:"Build preview",preview_title:"Review before creating — you approve every exercise",routine_title:"Routine title",col_coach:"Coach wrote",col_match:"Exercise in Hevy",col_conf:"Confidence",col_sets:"Sets × reps",col_rest:"Rest (s)",approve_btn:"Approve and create routine in Hevy",dry_run:"Dry-run (mock): this is the exact payload that would be sent to Hevy.",created:"Routine created in Hevy!",low_conf:"check",no_exercises:"No exercises with sets×reps found. E.g. “Bench press 3x10”.",back:"← New workout",footer:"CoachLink is an independent companion, not affiliated with or endorsed by Hevy.",oauth_error:"Invalid OAuth state/code. Please try connecting again.",file_too_large:"File is larger than 2 MB.",copy_failed:"Automatic copy failed — select the text and copy it manually.",generic_error:"Something went wrong talking to Hevy. Please try again shortly.",empty_approve:"No valid exercises to approve. Go back and review the preview.",csrf_error:"Session expired or invalid form. Go back to the start and try again.",not_found:"Page not found.",search_exercise:"Search the catalog for another exercise…",create_new:"Create new exercise",create_scope_error:"To create a new exercise, reconnect Hevy granting the create-exercise permission (modify-exercise). Then rebuild the preview.",reconnect:"Reconnect with Hevy",created_exercise:"Exercise created",folder_label:"Routine folder",folder_none:"No folder (My Routines)",folder_new:"Create new folder…",folder_new_placeholder:"New folder name",sets_label:"Sets",reps_label:"Reps",rest_label:"Rest (s)",clear_search:"Clear search",no_results:"No exercises found"},
 };
 const t=(lang,k)=>(STRINGS[lang]||STRINGS.en)[k]||STRINGS.en[k]||k;
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -310,6 +310,44 @@ footer p{color:#718195;font-size:11px}
 .periods{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .periods a{padding:8px 13px;background:#172433;border:1px solid #34485f;border-radius:9px;font-size:12px}
 .periods a.active{background:var(--accent-soft);border-color:rgba(76,145,255,.55);color:#b9d5ff}
+
+.preview-list{margin:16px 0 20px}
+.preview-head,.preview-row{display:grid;grid-template-columns:minmax(130px,.75fr) minmax(280px,1.45fr) 92px minmax(238px,1fr);grid-template-areas:"coach match conf rx";gap:16px;align-items:start}
+.preview-head{padding:0 16px 8px;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8fa1b5}
+.preview-row{background:linear-gradient(180deg,rgba(27,40,55,.72),rgba(17,24,33,.92));border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.coach-cell{grid-area:coach;padding-top:9px;min-width:0}
+.coach-cell strong{display:block;font-size:14px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+.match-cell{grid-area:match;min-width:0}
+.match-cell select{width:100%;min-height:44px;padding:10px 12px;font-weight:600;color:#c4dcff;background:#0d1724}
+.cell-label{display:none;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8fa1b5;margin-bottom:7px}
+.conf-cell{grid-area:conf;padding-top:7px;text-align:center}
+.conf-chip{display:inline-flex;align-items:center;justify-content:center;min-width:58px;padding:6px 10px;border-radius:999px;background:var(--accent-soft);border:1px solid rgba(76,145,255,.28);color:#b9d5ff;font-size:13px;font-weight:800;line-height:1}
+.conf-via{display:block;color:var(--subtle);font-size:11px;margin-top:6px}
+.rx-cell{grid-area:rx;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px}
+.rx-field{min-width:0}
+.rx-field label{margin:0 0 7px;text-align:center;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8fa1b5}
+.rx-field input{width:100%;min-height:44px;padding:10px 6px;text-align:center;font-weight:700;background:#0d1724}
+.ex-picker{position:relative;margin-top:8px}
+.ex-search-wrap{position:relative}
+.ex-search-icon{position:absolute;left:12px;top:50%;width:17px;height:17px;transform:translateY(-50%);stroke:#7f93aa;fill:none;stroke-width:2.2;stroke-linecap:round;pointer-events:none}
+input.ex-search{width:100%;min-height:44px;padding:11px 40px 11px 38px;text-align:left;font-weight:500;background:#0b141f;border-color:#2b3d52}
+input.ex-search::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.ex-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:#9aa9ba;box-shadow:none;font-size:18px;line-height:1}
+.ex-clear:hover{background:rgba(255,255,255,.06);color:#fff;filter:none}
+.ex-clear[hidden]{display:none}
+.ex-results{position:fixed;z-index:60;max-height:300px;overflow-y:auto;overscroll-behavior:contain;background:#101b28;border:1px solid #38506e;border-radius:13px;padding:5px;box-shadow:0 18px 44px rgba(0,0,0,.48)}
+.ex-results[hidden]{display:none}
+button.ex-option{display:flex;width:100%;min-height:46px;align-items:center;justify-content:space-between;gap:14px;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--text);box-shadow:none;text-align:left;font-size:13px;font-weight:600;line-height:1.3}
+button.ex-option:hover,button.ex-option.active{background:rgba(76,145,255,.16);color:#fff;filter:none}
+button.ex-option:active{transform:none}
+.ex-option-main{min-width:0}
+.ex-option-title{display:block;overflow-wrap:anywhere}
+.ex-option-meta{display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:500;text-transform:capitalize}
+.ex-option-check{flex:none;color:#8dbaff;font-size:12px;font-weight:800}
+.ex-empty{padding:13px 11px;color:var(--muted);font-size:13px}
+button.ex-create{color:#9fc4ff;border-top:1px solid var(--line);border-radius:0 0 9px 9px;margin-top:5px;padding-top:12px}
+.ex-create-plus{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;background:var(--accent-soft);border:1px solid rgba(76,145,255,.35);font-size:16px;line-height:1}
+@media(max-width:820px){.preview-head{display:none}.preview-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"coach conf" "match match" "rx rx";gap:13px 12px;padding:15px}.coach-cell{padding-top:2px}.conf-cell{padding-top:0;text-align:right}.cell-label{display:block}.rx-cell{gap:8px}.ex-results{max-height:min(320px,55vh)}}
 @media(max-width:640px){header{flex-wrap:wrap}.badge{order:3;margin-left:0}body{padding:18px 12px 32px}.wrap{width:100%}header{margin-bottom:18px}h1{font-size:22px}.badge{font-size:9px;padding:5px 8px}main{padding:20px 16px;border-radius:17px}.hero h2{font-size:28px}.form-grid{grid-template-columns:1fr;gap:0}.action-row{align-items:stretch}.action-row button,.action-row a.btn{width:100%}.report-stats{gap:8px}.stat{padding:12px 10px}.stat strong{font-size:21px}.stat span{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 `;
@@ -447,13 +485,19 @@ export default {
             opts.push(`<option value='${esc(cand.exercise_template_id)}|${esc(cand.name)}'${cand.name===ex.match?" selected":""}>${esc(cand.name)} (${Math.round(cand.confidence*100)}%)</option>`);
           }
           const warn=ex.needs_check?` <span class='warn'>⚠ ${esc(t(lang,"low_conf"))}</span>`:"";
-          return `<tr><td>${esc(ex.raw_name)}</td><td><select name='ex_${i}' id='ex_${i}'>${opts.join("")}</select>${warn}
-            <input type='search' class='ex-search' data-target='ex_${i}' placeholder='${esc(t(lang,"search_exercise"))}' autocomplete='off' style='margin-top:6px'>
-            <div class='ex-results' data-for='ex_${i}'></div></td>
-            <td>${Math.round(ex.confidence*100)}% <span class='small'>${esc(ex.via)}</span></td>
-            <td><input name='sets_${i}' value='${ex.sets}' size='2'> × <input name='reps_${i}' value='${esc(ex.reps)}' size='5'></td>
-            <td><input name='rest_${i}' value='${ex.rest_seconds??""}' size='4'></td></tr>
-            <input type='hidden' name='notes_${i}' value='${esc(ex.notes||"")}'>`;
+          return `<article class='preview-row'>
+            <div class='coach-cell'><span class='cell-label'>${esc(t(lang,"col_coach"))}</span><strong>${esc(ex.raw_name)}</strong></div>
+            <div class='match-cell'><span class='cell-label'>${esc(t(lang,"col_match"))}</span><select name='ex_${i}' id='ex_${i}'>${opts.join("")}</select>${warn}
+              <div class='ex-picker'><div class='ex-search-wrap'><svg class='ex-search-icon' viewBox='0 0 24 24' aria-hidden='true'><circle cx='11' cy='11' r='7'/><path d='m20 20-3.8-3.8'/></svg><input type='search' class='ex-search' data-target='ex_${i}' placeholder='${esc(t(lang,"search_exercise"))}' autocomplete='off' role='combobox' aria-expanded='false' aria-controls='ex_results_${i}' aria-autocomplete='list'><button type='button' class='ex-clear' data-clear-for='ex_${i}' aria-label='${esc(t(lang,"clear_search"))}' hidden>×</button></div>
+              <div class='ex-results' id='ex_results_${i}' data-for='ex_${i}' role='listbox' hidden></div></div></div>
+            <div class='conf-cell'><span class='conf-chip'>${Math.round(ex.confidence*100)}%</span><span class='conf-via'>${esc(ex.via)}</span></div>
+            <div class='rx-cell'>
+              <div class='rx-field'><label for='sets_${i}'>${esc(t(lang,"sets_label"))}</label><input id='sets_${i}' name='sets_${i}' value='${ex.sets}' inputmode='numeric'></div>
+              <div class='rx-field'><label for='reps_${i}'>${esc(t(lang,"reps_label"))}</label><input id='reps_${i}' name='reps_${i}' value='${esc(ex.reps)}'></div>
+              <div class='rx-field'><label for='rest_${i}'>${esc(t(lang,"rest_label"))}</label><input id='rest_${i}' name='rest_${i}' value='${ex.rest_seconds??""}' inputmode='numeric'></div>
+            </div>
+            <input type='hidden' name='notes_${i}' value='${esc(ex.notes||"")}'>
+          </article>`;
         }).join("");
         return respond(page(lang,`<h2>${esc(t(lang,"preview_title"))}</h2>
           ${isMock?`<p class="banner">${esc(t(lang,"mock_banner"))}</p>`:""}
@@ -463,32 +507,73 @@ export default {
           <select name='folder_id'><option value=''>${esc(t(lang,"folder_none"))}</option>${folders.map(f=>`<option value='${esc(f.id)}'>${esc(f.title)}</option>`).join("")}<option value='create'>${esc(t(lang,"folder_new"))}</option></select>
           <input name='new_folder_title' placeholder='${esc(t(lang,"folder_new_placeholder"))}' style='margin-top:6px'>
           <input type='hidden' name='count' value='${preview.exercises.length}'>
-          <div class='table-wrap'><table><tr><th>${esc(t(lang,"col_coach"))}</th><th>${esc(t(lang,"col_match"))}</th><th>${esc(t(lang,"col_conf"))}</th><th>${esc(t(lang,"col_sets"))}</th><th>${esc(t(lang,"col_rest"))}</th></tr>${rows}</table></div>
+          <div class='preview-list'><div class='preview-head' aria-hidden='true'><span>${esc(t(lang,"col_coach"))}</span><span>${esc(t(lang,"col_match"))}</span><span style='text-align:center'>${esc(t(lang,"col_conf"))}</span><span>${esc(t(lang,"col_sets"))} · ${esc(t(lang,"col_rest"))}</span></div>${rows}</div>
           <p><button>${esc(t(lang,"approve_btn"))}</button></p></form>
-          <script id='catalog-data' type='application/json'>${JSON.stringify(catalog.map(x=>({id:x.id,title:x.title}))).replace(/</g,"\\u003c")}</script>
+          <script id='catalog-data' type='application/json'>${JSON.stringify(catalog.map(x=>({id:x.id,title:x.title,meta:[x.equipment||x.equipment_category,x.primary_muscle_group||x.muscle_group].filter(Boolean).map(v=>String(v).replace(/_/g,' ')).join(' · ')}))).replace(/</g,"\\u003c")}</script>
           <script>
           const CATALOG=JSON.parse(document.getElementById('catalog-data').textContent);
           const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
           const CREATE_LABEL=${JSON.stringify(t(lang,"create_new"))};
+          const NO_RESULTS=${JSON.stringify(t(lang,"no_results"))};
           document.querySelectorAll('.ex-search').forEach(inp=>{
             const box=document.querySelector(".ex-results[data-for='"+inp.dataset.target+"']");
             const sel=document.getElementById(inp.dataset.target);
+            const clear=document.querySelector("[data-clear-for='"+inp.dataset.target+"']");
+            let items=[],active=-1;
+            const close=()=>{box.hidden=true;inp.setAttribute('aria-expanded','false');active=-1;};
+            const position=()=>{if(box.hidden)return;const r=inp.getBoundingClientRect();
+              const below=innerHeight-r.bottom,above=r.top;
+              box.style.left=Math.max(8,r.left)+'px';
+              box.style.width=Math.min(r.width,innerWidth-16)+'px';
+              if(below<220&&above>below){box.style.top='auto';box.style.bottom=(innerHeight-r.top+6)+'px';box.style.maxHeight=Math.min(300,above-14)+'px';}
+              else{box.style.bottom='auto';box.style.top=(r.bottom+6)+'px';box.style.maxHeight=Math.min(300,below-14)+'px';}};
             const pick=(value,label)=>{let o=[...sel.options].find(o=>o.value===value);
               if(!o){o=document.createElement('option');o.value=value;o.textContent=label;sel.appendChild(o);}
-              sel.value=value;inp.value='';box.innerHTML='';};
-            inp.addEventListener('input',()=>{
-              const q=norm(inp.value.trim());box.innerHTML='';
-              if(q.length<2)return;
-              CATALOG.filter(x=>norm(x.title).includes(q)).slice(0,8).forEach(x=>{
-                const b=document.createElement('button');b.type='button';b.className='text-link';
-                b.style.cssText='display:block;padding:6px 2px;text-align:left';b.textContent=x.title;
-                b.onclick=()=>pick(x.id+'|'+x.title,x.title+' (manual)');box.appendChild(b);});
+              sel.value=value;inp.value='';clear.hidden=true;close();sel.focus();};
+            const setActive=i=>{active=i;items.forEach((b,j)=>{b.classList.toggle('active',j===i);
+              if(j===i)b.scrollIntoView({block:'nearest'});});};
+            const render=()=>{
+              const q=norm(inp.value.trim());box.innerHTML='';items=[];active=-1;
+              clear.hidden=!inp.value;
+              if(q.length<2){close();return;}
+              const found=CATALOG.map(x=>({x,n:norm(x.title)}))
+                .filter(o=>o.n.includes(q))
+                .sort((a,b)=>(a.n.startsWith(q)?0:1)-(b.n.startsWith(q)?0:1)||a.x.title.localeCompare(b.x.title))
+                .slice(0,12).map(o=>o.x);
+              if(!found.length){const d=document.createElement('div');d.className='ex-empty';d.textContent=NO_RESULTS;box.appendChild(d);}
+              found.forEach(x=>{
+                const b=document.createElement('button');b.type='button';b.className='ex-option';b.setAttribute('role','option');
+                const main=document.createElement('span');main.className='ex-option-main';
+                const title=document.createElement('span');title.className='ex-option-title';title.textContent=x.title;main.appendChild(title);
+                if(x.meta){const meta=document.createElement('span');meta.className='ex-option-meta';meta.textContent=x.meta;main.appendChild(meta);}
+                b.appendChild(main);
+                if(sel.value===x.id+'|'+x.title){const c=document.createElement('span');c.className='ex-option-check';c.textContent='✓';b.appendChild(c);}
+                b.addEventListener('mousedown',e=>e.preventDefault());
+                b.onclick=()=>pick(x.id+'|'+x.title,x.title+' (manual)');
+                box.appendChild(b);items.push(b);});
               const title=inp.value.trim();
-              const b=document.createElement('button');b.type='button';b.className='text-link';
-              b.style.cssText='display:block;padding:6px 2px;text-align:left';
-              b.textContent='+ '+CREATE_LABEL+': \u201c'+title+'\u201d';
-              b.onclick=()=>pick('create|'+title,CREATE_LABEL+': '+title);box.appendChild(b);
+              const b=document.createElement('button');b.type='button';b.className='ex-option ex-create';b.setAttribute('role','option');
+              const plus=document.createElement('span');plus.className='ex-create-plus';plus.textContent='+';b.appendChild(plus);
+              const main=document.createElement('span');main.className='ex-option-main';
+              const ct=document.createElement('span');ct.className='ex-option-title';ct.textContent=CREATE_LABEL+': \u201c'+title+'\u201d';main.appendChild(ct);b.appendChild(main);
+              b.addEventListener('mousedown',e=>e.preventDefault());
+              b.onclick=()=>pick('create|'+title,CREATE_LABEL+': '+title);
+              box.appendChild(b);items.push(b);
+              box.hidden=false;inp.setAttribute('aria-expanded','true');position();
+            };
+            inp.addEventListener('input',render);
+            inp.addEventListener('focus',()=>{if(inp.value.trim().length>=2)render();});
+            inp.addEventListener('keydown',e=>{
+              if(e.key==='Escape'){close();return;}
+              if(box.hidden||!items.length)return;
+              if(e.key==='ArrowDown'){e.preventDefault();setActive(Math.min(items.length-1,active+1));}
+              else if(e.key==='ArrowUp'){e.preventDefault();setActive(Math.max(0,active-1));}
+              else if(e.key==='Enter'&&active>=0){e.preventDefault();items[active].click();}
             });
+            clear.addEventListener('click',()=>{inp.value='';clear.hidden=true;close();inp.focus();});
+            document.addEventListener('click',e=>{if(!box.contains(e.target)&&e.target!==inp&&e.target!==clear)close();});
+            addEventListener('scroll',position,true);
+            addEventListener('resize',position);
           });
           </script>`));
       }

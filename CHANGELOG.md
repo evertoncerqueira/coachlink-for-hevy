@@ -13,6 +13,7 @@ All notable project changes are documented here. This project is under active de
 - Architecture Decision Records for deterministic parsing, human approval, on-demand reporting, Cloudflare Worker runtime and mock-mode safety.
 
 ### Changed
+- Preview redesigned as Hevy-style exercise cards: aligned sets/reps/rest cells with clear labels, confidence chip, comfortable manual-search field with clear button, and a proper autocomplete dropdown (equipment/muscle meta when available, separator before "create new exercise", internal scroll, Esc/outside-click close, arrow-key navigation); responsive single-column cards on mobile.
 - Reworked README with product motivation, feature overview, current limitations, quick start and documentation links.
 - Mock mode disabled in production on 2026-12-18 with the owner's explicit authorization (COACHLINK_MOCK_MODE=0): approving a preview now creates a real routine in the connected Hevy account. Preview builds keep mock mode on.
 

@@ -102,6 +102,10 @@ test("preview offers manual catalog search + create option; approve dry-run keep
     body: new URLSearchParams({ csrf, text: "Treino D\nDesenvolvimento com Halteres 4x8-10 descanso 90s" }) });
   const html = await prev.text();
   assert.match(html, /ex-search/);
+  assert.match(html, /preview-row/);
+  assert.match(html, /rx-cell/);
+  assert.match(html, /ex-clear/);
+  assert.match(html, /role='listbox'/);
   assert.match(html, /catalog-data/);
   assert.match(html, /Desenvolvimento Militar \(Halter\)/);
   const approve = await req("/approve", { method: "POST", headers: { Cookie: cookie },
