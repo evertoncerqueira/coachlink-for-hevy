@@ -7,12 +7,13 @@ All notable project changes are documented here. This project is under active de
 ### Added
 - English-first locale and EN / PT-BR language selector (PR #2, merged).
 - Localized generated report body (PR #3, merged).
-- Final-review fixes pending review: no-webfont flicker fix, Markdown weekly-table cell parsing, CSRF protection on POST forms, localized spreadsheet/OAuth errors, report fetching the previous comparison period, copy-to-clipboard fallback.
+- Final-review fixes (PR #4, merged and deployed 2026-12-18): no-webfont flicker fix, Markdown weekly-table cell parsing, CSRF protection on POST forms, localized spreadsheet/OAuth errors, report fetching the previous comparison period, copy-to-clipboard fallback.
 - Project knowledge base under .ia/: product overview/specification, architecture, data flows, testing, operations, status, AI handoff and ADRs.
 - Architecture Decision Records for deterministic parsing, human approval, on-demand reporting, Cloudflare Worker runtime and mock-mode safety.
 
 ### Changed
 - Reworked README with product motivation, feature overview, current limitations, quick start and documentation links.
+- Mock mode disabled in production on 2026-12-18 with the owner's explicit authorization (COACHLINK_MOCK_MODE=0): approving a preview now creates a real routine in the connected Hevy account. Preview builds keep mock mode on.
 
 ## 2026-12-18 — Import and reporting foundation (PR #1)
 - Added CSV/TSV import and pasted Markdown weekly-table parsing.

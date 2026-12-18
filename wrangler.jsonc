@@ -20,7 +20,7 @@
     "HEVY_TOKEN_URL": "https://hevy.com/api/token",
     "HEVY_API_BASE": "https://api.hevyapp.com",
     "HEVY_SCOPES": "read-workout read-routine modify-routine read-exercise",
-    "COACHLINK_MOCK_MODE": "1"
+    "COACHLINK_MOCK_MODE": "0"
   },
   "previews": {
     "vars": {
