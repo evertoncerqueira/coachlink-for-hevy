@@ -1,0 +1,25 @@
+# Changelog
+
+All notable project changes are documented here. This project is under active development; entries describe delivered code, not necessarily deployed production behavior.
+
+## Unreleased
+
+### Added
+- English-first locale and EN / PT-BR language selector work (PR #2; pending merge at this entry).
+- Project knowledge base under .ia/: product overview/specification, architecture, data flows, testing, operations, status, AI handoff and ADRs.
+- Architecture Decision Records for deterministic parsing, human approval, on-demand reporting, Cloudflare Worker runtime and mock-mode safety.
+
+### Changed
+- Reworked README with product motivation, feature overview, current limitations, quick start and documentation links.
+
+## 2026-12-18 — Import and reporting foundation (PR #1)
+- Added CSV/TSV import and pasted Markdown weekly-table parsing.
+- Added week selection for weekly training prescriptions.
+- Added on-demand 7-, 15- and 30-day workout report.
+- Added report aggregation and copyable report text.
+- Added webhook HMAC validation and acknowledgement.
+- Refreshed the main interface and added automated tests.
+
+## Notes
+- Merge and deployment dates must be confirmed from GitHub/Cloudflare; do not infer deployment from a commit or PR merge.
+- Keep this file updated when user-visible functionality is merged.
