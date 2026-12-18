@@ -56,9 +56,9 @@ English is the first-visit default, with an EN / PT-BR selector persisted in the
 
 ## Current status and limitations
 
-**Development and validation stage.** PR #1 delivered the import/report foundation, PR #2 the EN-default language switch, and PR #3 the localized report body — all merged to master. A final-review PR (flicker fix, Markdown-table parsing fix, CSRF, localized errors, report previous-period fetch) is pending review; do not assume it is deployed until merged.
+**Development and validation stage.** PR #1 delivered the import/report foundation, PR #2 the EN-default language switch, PR #3 the localized report body, and PR #4 the final review (flicker fix, Markdown-table parsing fix, CSRF, localized errors, report previous-period fetch) — all merged to master and deployed.
 
-- COACHLINK_MOCK_MODE=1 is configured in wrangler.jsonc. Approval shows the payload and does not create a routine in the Hevy account.
+- Mock mode is **off in production** (COACHLINK_MOCK_MODE=0 in wrangler.jsonc, disabled 2026-12-18 with the owner's explicit authorization): approving a preview creates a real routine in the connected Hevy account. Preview builds keep COACHLINK_MOCK_MODE=1, where approval only shows the payload.
 - XLSX upload is not supported. Export as CSV UTF-8 or copy the table.
 - The webhook validates HMAC and acknowledges supported events; it does not fetch workout details or generate reports.
 - Webhook duplicate detection is in-memory and not durable.

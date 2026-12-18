@@ -12,8 +12,11 @@ Production branch: master.
 ## Merged: PR #1
 PR #1 was merged to master (merge commit begins 156974c8). It delivered CSV/TSV and pasted Markdown weekly-table import, week selection, on-demand 7/15/30-day report, report aggregation, webhook HMAC validation, UI refresh and automated tests.
 
-## Merged: PR #2 and PR #3
-PR #2 (English first-visit default, EN/PT-BR selector persisted in encrypted session) and PR #3 (generated report body localized by selected language) were merged to master on 2026-12-18. A final-review PR is pending Everton's review — not merged, not deployed: flicker fix (system font stack, no webfont), Markdown weekly-table parsing fix, CSRF on POST forms, localized errors, report previous-period fetch, copy fallback, docs refresh. Tests: 12/12 passing locally; typecheck passes with @ts-nocheck on the plain-JS modules (types still incremental).
+## Merged: PR #2, PR #3 and PR #4
+PR #2 (English first-visit default, EN/PT-BR selector persisted in encrypted session), PR #3 (generated report body localized by selected language) and PR #4 (final review: flicker fix with system font stack, Markdown weekly-table parsing fix, CSRF on POST forms, localized errors, report previous-period fetch, copy fallback, docs refresh) were merged to master and deployed on 2026-12-18. Tests: 12/12 passing locally; typecheck passes with @ts-nocheck on the plain-JS modules (types still incremental).
+
+## Mock mode disabled in production
+On 2026-12-18, after Everton tested the flow, he explicitly authorized disabling mock mode. Production `COACHLINK_MOCK_MODE=0`: approving a preview now creates a real routine in the connected Hevy account. Preview builds keep `COACHLINK_MOCK_MODE=1`. Real routine creation still needs Everton's own end-to-end test on his account.
 
 ## Feature matrix
 | Feature | State |
@@ -24,7 +27,7 @@ PR #2 (English first-visit default, EN/PT-BR selector persisted in encrypted ses
 | XLSX | Not implemented |
 | Exercise alias/exact/fuzzy matching | Implemented |
 | Review and correction preview | Implemented |
-| Routine creation code path | Implemented, mock enabled |
+| Routine creation code path | Implemented, live in production (mock off); previews keep mock on |
 | 7/15/30-day report | Implemented, on-demand |
 | Manual copy/share report | Implemented |
 | Webhook signature verification | Implemented |
@@ -35,7 +38,7 @@ PR #2 (English first-visit default, EN/PT-BR selector persisted in encrypted ses
 | Planned-vs-actual comparison | Not implemented |
 
 ## Critical constraints
-- COACHLINK_MOCK_MODE=1 in wrangler.jsonc: routine approval is dry-run only.
+- COACHLINK_MOCK_MODE=0 in production (wrangler.jsonc vars): routine approval creates a real routine in the connected Hevy account. Preview builds keep COACHLINK_MOCK_MODE=1 (dry-run only).
 - Report reads Hevy workout history directly; it does not depend on webhook processing.
 - Webhook only validates and acknowledges; it does not fetch workouts.
 - Webhook duplicate Set is in-memory and not durable.
@@ -43,9 +46,8 @@ PR #2 (English first-visit default, EN/PT-BR selector persisted in encrypted ses
 - XLSX and automatic report delivery are not supported.
 
 ## Next steps
-1. Review/merge the final-review PR, then verify live.
+1. Everton validates real routine creation end-to-end on his own Hevy account (mock now off in production).
 2. Validate import using a sanitized real Antifofista table/export.
-4. Validate OAuth, report and routine payload against Hevy test data.
-5. Keep mock mode enabled until the complete workflow is verified.
-6. Design durable token storage and webhook idempotency before processing events asynchronously.
-7. Update this document and AI_HANDOFF.md after milestones.
+3. Request Hevy integration review early (lifts the 10-account limit).
+4. Design durable token storage and webhook idempotency before processing events asynchronously.
+5. Update this document and AI_HANDOFF.md after milestones.
