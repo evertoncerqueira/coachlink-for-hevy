@@ -15,3 +15,16 @@ test("supports quoted delimiters and notes", () => {
   assert.match(text, /Remada, unilateral 3x10/);
   assert.match(text, /controlar a descida/);
 });
+
+test("imports copied markdown table and selects one week", () => {
+  const table = [
+    "| Exercício | Semana 1 | Semana 2 | Semana 3 |",
+    "| :-- | --: | --: | --: |",
+    "| Puxada Aberta | 3x5a9 | 3x3a7 | 4x5a9 |",
+    "| Remada Curvada Pronada | 3x5a9 | 3x3a7 | 4x5a9 |",
+  ].join("\n");
+  const text = spreadsheetToCoachText(table, "treino.csv", 2);
+  assert.match(text, /Puxada Aberta 3x3a7/);
+  assert.match(text, /Remada Curvada Pronada 3x3a7/);
+  assert.doesNotMatch(text, /3x5a9/);
+});
