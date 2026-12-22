@@ -322,6 +322,9 @@ test("workout GET responses are cached until local-day expiry and explicit refre
     const refreshed = await hevyRequest(url, { headers: { ...headers, "X-CoachLink-Refresh": "1" } });
     assert.equal(calls, 2);
     assert.notEqual(refreshed.workouts[0].id, first.workouts[0].id);
+    const afterRefresh = await hevyRequest(url, { headers });
+    assert.equal(calls, 2);
+    assert.equal(afterRefresh.workouts[0].id, refreshed.workouts[0].id);
   } finally {
     globalThis.fetch = originalFetch;
   }
