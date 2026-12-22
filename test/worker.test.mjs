@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta, ensureFresh } from "../src/index.ts";
+import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta, ensureFresh, hevyRequest } from "../src/index.ts";
 
 const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only", HEVY_CLIENT_SECRET: "test-client-secret" };
 const req = (path, init) => worker.fetch(new Request("https://coachlink.evertonlima.net" + path, init), ENV);
@@ -28,6 +28,21 @@ test("routine payload shape", () => {
   assert.equal(payload.routine.exercises[0].sets.length, 3);
   assert.deepEqual(payload.routine.exercises[0].sets[0].rep_range, { start: 8, end: 12 });
   assert.equal(payload.routine.folder_id, null);
+});
+
+test("security headers are applied to application responses", async () => {
+  const res = await req("/healthz");
+  assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(res.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
+  assert.match(res.headers.get("Content-Security-Policy") || "", /frame-ancestors 'none'/);
+});
+
+test("oversized webhook payload is rejected before signature processing", async () => {
+  const body = "x".repeat(64 * 1024 + 1);
+  const res = await req("/hevy-webhook", { method: "POST", body });
+  assert.equal(res.status, 413);
+  assert.deepEqual(await res.json(), { ok: false, error: "payload_too_large" });
 });
 
 test("healthz + home + webhook + oauth redirect", async () => {
@@ -271,4 +286,68 @@ test("concurrent expired sessions share one OAuth refresh per Worker isolate", a
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("internal cache refresh header is never forwarded to Hevy", async () => {
+  const originalFetch = globalThis.fetch;
+  let receivedHeaders;
+  globalThis.fetch = async (_url, init) => {
+    receivedHeaders = new Headers(init.headers);
+    return new Response(JSON.stringify({ workouts: [] }), { status: 200 });
+  };
+  try {
+    await hevyRequest("https://hevy.example/v1/workouts?page=1", {
+      headers: { Authorization: "Bearer header-test", "X-CoachLink-Refresh": "1" }
+    });
+    assert.equal(receivedHeaders.get("Authorization"), "Bearer header-test");
+    assert.equal(receivedHeaders.has("X-CoachLink-Refresh"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("workout GET responses are cached until local-day expiry and explicit refresh bypasses cache", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => new Response(JSON.stringify({ workouts: [{ id: "cache-test-" + (++calls) }] }), {
+    status: 200, headers: { "Content-Type": "application/json" }
+  });
+  try {
+    const url = "https://hevy.example/v1/workouts?page=1&pageSize=10";
+    const headers = { Authorization: "Bearer cache-test-token" };
+    const first = await hevyRequest(url, { headers });
+    const second = await hevyRequest(url, { headers });
+    assert.equal(calls, 1);
+    assert.equal(second.workouts[0].id, first.workouts[0].id);
+    const refreshed = await hevyRequest(url, { headers: { ...headers, "X-CoachLink-Refresh": "1" } });
+    assert.equal(calls, 2);
+    assert.notEqual(refreshed.workouts[0].id, first.workouts[0].id);
+    const afterRefresh = await hevyRequest(url, { headers });
+    assert.equal(calls, 2);
+    assert.equal(afterRefresh.workouts[0].id, refreshed.workouts[0].id);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("simultaneous identical Hevy reads share one in-flight request", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    return new Response(JSON.stringify({ workouts: [{ id: "coalesced" }] }), { status: 200 });
+  };
+  try {
+    const url = "https://hevy.example/v1/workouts?page=coalesce";
+    const headers = { Authorization: "Bearer coalesce-token" };
+    const [a, b, c] = await Promise.all([
+      hevyRequest(url, { headers }), hevyRequest(url, { headers }), hevyRequest(url, { headers })
+    ]);
+    assert.equal(calls, 1);
+    assert.equal(a.workouts[0].id, "coalesced");
+    assert.equal(b.workouts[0].id, "coalesced");
+    assert.equal(c.workouts[0].id, "coalesced");
+  } finally { globalThis.fetch = originalFetch; }
 });
