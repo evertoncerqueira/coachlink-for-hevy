@@ -151,8 +151,27 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
         };
         styleButtons.forEach(button=>button.addEventListener("click",()=>{style=button.dataset.style;styleButtons.forEach(b=>b.classList.toggle("active",b===button));styleDescription.textContent=descriptions[style];if(blob)render();}));
         generate.addEventListener("click",render);
-        document.getElementById("download-sticker").addEventListener("click",()=>{if(!blob)return;const a=document.createElement("a");a.href=objectUrl;a.download="coachlink-workout-recap.png";a.click();});
-        document.getElementById("share-sticker").addEventListener("click",async()=>{if(!blob)return;try{const file=new File([blob],"coachlink-workout-recap.png",{type:"image/png"});if(navigator.canShare?.({files:[file]})&&navigator.share)await navigator.share({files:[file],title:"CoachLink — Workout Recap"});else status.textContent="${pt?"Compartilhamento de arquivos não disponível neste navegador. Use Salvar PNG.":"File sharing is not available in this browser. Use Save PNG."}";}catch(e){if(e.name!=="AbortError")status.textContent=String(e.message||e);}});
+        document.getElementById("share-sticker").addEventListener("click",async()=>{
+          if(!blob)return;
+          const file=new File([blob],"coachlink-workout-recap.png",{type:"image/png"});
+          try{
+            if(navigator.share && (!navigator.canShare || navigator.canShare({files:[file]}))){
+              await navigator.share({files:[file],title:"CoachLink — Workout Recap",text:""});
+              status.textContent="";
+              return;
+            }
+          }catch(e){
+            if(e.name==="AbortError")return;
+            status.textContent=String(e.message||e);
+            return;
+          }
+          // Fallback only for browsers without native file sharing.
+          const fallbackUrl=URL.createObjectURL(blob);
+          const a=document.createElement("a");
+          a.href=fallbackUrl;a.download="coachlink-workout-recap.png";a.click();
+          setTimeout(()=>URL.revokeObjectURL(fallbackUrl),1500);
+          status.textContent="${pt?"Este navegador não oferece o menu de compartilhamento. A imagem foi baixada.":"This browser does not support the share sheet. The image was downloaded."}";
+        });
         render();
       })();
     </script>`;
