@@ -2,6 +2,7 @@
 import { spreadsheetToCoachText } from "./spreadsheet.ts";
 import { buildWorkoutReport } from "./report.ts";
 import { renderWorkoutReportPage } from "./report-view.ts";
+import { renderWorkoutStickerPage } from "./workout-sticker.ts";
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
@@ -615,6 +616,21 @@ export default {
         return json({ok:true,duplicate,workout_id:wid,user_id:uid});
       }
 
+      if(url.pathname==="/sticker"&&request.method==="GET"){
+        if(!session.tokens){ session.afterAuth="/sticker"; return redirect("/auth/login"); }
+        session.tokens=await ensureFresh(c,session.tokens);
+        const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=1&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+        const workouts=(result.workouts||[]).slice().sort((a,b)=>(Date.parse(b.start_time)||0)-(Date.parse(a.start_time)||0));
+        let workout=workouts[0]||null;
+        if(workout && (!Array.isArray(workout.exercises)||!workout.exercises.length) && workout.id){
+          try{
+            const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+            workout=detail.workout||detail||workout;
+          }catch{/* list response remains usable when detail endpoint is unavailable */}
+        }
+        if(!workout) return respond(page(lang,`<section class="hero"><h2>${lang==="pt"?"Nenhum treino encontrado":"No workouts found"}</h2><p>${lang==="pt"?"Registre um treino no Hevy para criar seu sticker.":"Log a workout in Hevy to create your sticker."}</p><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></section>`));
+        return respond(page(lang,renderWorkoutStickerPage(workout,lang,esc)));
+      }
       if(url.pathname==="/report"&&request.method==="GET"){
         const days=[7,15,30].includes(Number(q.get("days"))) ? Number(q.get("days")) : 7;
         if(!session.tokens){ session.afterAuth="/report?days="+days; return redirect("/auth/login"); }
@@ -638,7 +654,7 @@ export default {
           ?`<p><span class='ok'>✅ ${esc(t(lang,"connected"))}</span> · <form method='post' action='/auth/logout' style='display:inline'>${csrfField}<button class='text-link' style='background:none;border:0;box-shadow:none;min-height:0;padding:0;color:#8dbaff'>${esc(t(lang,"disconnect"))}</button></form></p>`
           :`<p><a class='btn' href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`;
         const banner=c.mockMode?`<p class='banner'>${esc(t(lang,"mock_banner"))}</p>`:"";
-        return respond(page(lang,`${banner}<section class="hero"><span class="eyebrow">${esc(t(lang,"intro_eyebrow"))}</span><h2>${esc(t(lang,"intro_title"))}</h2><p>${esc(t(lang,"intro_text"))}</p></section><div class="status-row">${auth}</div><section class="report-cta-panel"><div><span class="eyebrow">${lang==="pt"?"ACOMPANHE SUA EVOLUÇÃO":"TRACK YOUR PROGRESS"}</span><h3>${lang==="pt"?"Seu relatório está a um clique":"Your training report is one click away"}</h3><p>${lang==="pt"?"Compare seus exercícios e prepare um resumo claro para enviar ao treinador.":"Compare exercise performance and prepare a clear summary for your coach."}</p></div><a class="btn report-cta-button" href="/report">📊 ${lang==="pt"?"Gerar relatório para o coach":"Generate coach report"} →</a></section><div class="section-head"><h3>${esc(t(lang,"import_title"))}</h3><span class="section-note">${esc(t(lang,"review_note"))}</span></div>
+        return respond(page(lang,`${banner}<section class="hero"><span class="eyebrow">${esc(t(lang,"intro_eyebrow"))}</span><h2>${esc(t(lang,"intro_title"))}</h2><p>${esc(t(lang,"intro_text"))}</p></section><div class="status-row">${auth}</div><section class="report-cta-panel"><div><span class="eyebrow">${lang==="pt"?"ACOMPANHE SUA EVOLUÇÃO":"TRACK YOUR PROGRESS"}</span><h3>${lang==="pt"?"Seu relatório está a um clique":"Your training report is one click away"}</h3><p>${lang==="pt"?"Compare seus exercícios e prepare um resumo claro para enviar ao treinador.":"Compare exercise performance and prepare a clear summary for your coach."}</p></div><a class="btn report-cta-button" href="/report">📊 ${lang==="pt"?"Gerar relatório para o coach":"Generate coach report"} →</a></section><section class="report-cta-panel" style="margin-top:14px"><div><span class="eyebrow">${lang==="pt"?"PRONTO PARA OS STORIES":"READY FOR STORIES"}</span><h3>${lang==="pt"?"Sticker do último treino":"Last workout sticker"}</h3><p>${lang==="pt"?"Gere um PNG transparente para sobrepor à sua foto pós-treino.":"Create a transparent PNG overlay for your post-workout photo."}</p></div><a class="btn secondary" href="/sticker">✦ ${lang==="pt"?"Gerar sticker":"Generate sticker"} →</a></section><div class="section-head"><h3>${esc(t(lang,"import_title"))}</h3><span class="section-note">${esc(t(lang,"review_note"))}</span></div>
           <form method='post' action='/preview' enctype='multipart/form-data'>${csrfField}<label for="workout-text">${esc(t(lang,"paste_label"))}</label>
           <textarea id='workout-text' name='text' rows='9' placeholder="${esc(t(lang,"paste_placeholder"))}"></textarea>
           <label for='week'>${esc(t(lang,"week_label"))}</label><select id='week' name='week'><option value='1'>${esc(t(lang,"week"))} 1</option><option value='2'>${esc(t(lang,"week"))} 2</option><option value='3'>${esc(t(lang,"week"))} 3</option><option value='4'>${esc(t(lang,"week"))} 4</option><option value='5'>${esc(t(lang,"week"))} 5</option><option value='6'>${esc(t(lang,"week"))} 6</option></select><p class='helper'>${esc(t(lang,"week_help"))}</p>
