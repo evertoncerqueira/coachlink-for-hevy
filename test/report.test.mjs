@@ -51,20 +51,23 @@ test("report body follows selected language", () => {
   assert.match(buildWorkoutReport([], 7, now, "pt").text, /RELATÓRIO DE TREINO/);
 });
 
-test("adds muscle, frequency, split and verified all-time load insights", () => {
+test("does not label the heaviest load across exercises as a personal record", () => {
   const now = new Date("2026-12-18T12:00:00Z");
   const workouts = [
     { title:"Treino A", start_time:"2026-12-15T10:00:00Z", exercises:[{exercise_template_id:"ex-1",title:"Supino reto",sets:[
-      {type:"normal",weight_kg:80,reps:8},{type:"warmup",weight_kg:20,reps:10}
+      {type:"normal",weight_kg:80,reps:8}
     ]}]},
-    { title:"Treino A", start_time:"2026-12-17T10:00:00Z", exercises:[{exercise_template_id:"ex-1",title:"Supino reto",sets:[
-      {type:"normal",weight_kg:85,reps:6},{type:"normal",weight_kg:80,reps:8}
+    { title:"Treino B", start_time:"2026-12-17T10:00:00Z", exercises:[{exercise_template_id:"ex-2",title:"Leg press",sets:[
+      {type:"normal",weight_kg:200,reps:10}
     ]}]}
   ];
-  const result=buildWorkoutReport(workouts,7,now,"pt",[{id:"ex-1",primary_muscle_group:"chest"}],{"ex-1":120});
-  assert.deepEqual(result.insights.topMuscle,{name:"Peito",sets:3});
-  assert.deepEqual(result.insights.topExercise,{name:"Supino reto",sessions:2});
-  assert.deepEqual(result.insights.topSplit,{name:"Treino A",sessions:2});
-  assert.deepEqual(result.insights.personalBest,{name:"Supino reto",weight:120,verifiedAllTime:true});
-  assert.match(result.text,/Recorde pessoal de carga: Supino reto — 120 kg/);
+  const result=buildWorkoutReport(workouts,7,now,"pt",[
+    {id:"ex-1",primary_muscle_group:"chest"},
+    {id:"ex-2",primary_muscle_group:"quadriceps"}
+  ],{"ex-1":120,"ex-2":250});
+  assert.deepEqual(result.insights.topMuscle,{name:"Quadríceps",sets:1});
+  assert.deepEqual(result.insights.topExercise,{name:"Supino reto",sessions:1});
+  assert.deepEqual(result.insights.topSplit,{name:"Treino A",sessions:1});
+  assert.equal(Object.hasOwn(result.insights,"personalBest"),false);
+  assert.doesNotMatch(result.text,/recorde pessoal|personal best|all-time load record/i);
 });
