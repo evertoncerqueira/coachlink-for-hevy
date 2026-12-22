@@ -39,7 +39,7 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
   return `
     <section class="hero"><span class="eyebrow">${esc(t(lang, "report_eyebrow"))}</span><h2>${esc(t(lang, "report_title"))}</h2><p>${esc(t(lang, "report_intro"))}</p></section>
     <div class="section-head"><h3>${esc(t(lang, "period"))}</h3><span class="section-note">${esc(t(lang, "hevy_history"))}</span></div>
-    <div class="periods"><a class="${days === 7 ? "active" : ""}" href="/report?days=7">${esc(t(lang, "days7"))}</a><a class="${days === 15 ? "active" : ""}" href="/report?days=15">${esc(t(lang, "days15"))}</a><a class="${days === 30 ? "active" : ""}" href="/report?days=30">${esc(t(lang, "days30"))}</a></div>
+    <div class="periods"><a href="/report?days=${days}&refresh=1">${pt ? "↻ Atualizar dados" : "↻ Refresh data"}</a><a class="${days === 7 ? "active" : ""}" href="/report?days=7">${esc(t(lang, "days7"))}</a><a class="${days === 15 ? "active" : ""}" href="/report?days=15">${esc(t(lang, "days15"))}</a><a class="${days === 30 ? "active" : ""}" href="/report?days=30">${esc(t(lang, "days30"))}</a></div>
     <div class="report-summary-grid">
       <div class="report-stat"><span>${esc(t(lang, "sessions"))}</span><strong>${s.sessions}</strong><small>${pt ? `${s.previousSessions} no período anterior` : `${s.previousSessions} in previous period`}</small></div>
       <div class="report-stat"><span>${esc(t(lang, "sets"))}</span><strong>${s.sets}</strong><small>${s.exercises} ${pt ? "exercícios" : "exercises"}</small></div>
