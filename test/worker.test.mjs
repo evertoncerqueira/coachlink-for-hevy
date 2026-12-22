@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta } from "../src/index.ts";
+import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta, ensureFresh } from "../src/index.ts";
 
 const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only", HEVY_CLIENT_SECRET: "test-client-secret" };
 const req = (path, init) => worker.fetch(new Request("https://coachlink.evertonlima.net" + path, init), ENV);
@@ -248,4 +248,27 @@ test("approve with unresolved exercise is blocked with clear message", async () 
       raw_0: "Exercício Inventado do Coach", sets_0: "3", reps_0: "10", rest_0: "", notes_0: "" }) });
   assert.equal(approve.status, 400);
   assert.match(await approve.text(), /Exercício Inventado do Coach/);
+});
+
+test("concurrent expired sessions share one OAuth refresh per Worker isolate", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    await new Promise(resolve => setTimeout(resolve, 15));
+    return new Response(JSON.stringify({ access_token: "fresh-access", refresh_token: "fresh-refresh", expires_in: 3600 }), {
+      status: 200, headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const config = { tokenUrl: "https://hevy.example/token", clientId: "client", clientSecret: "secret" };
+    const expired = { access_token: "old-access", refresh_token: "same-refresh", expires_at: 0 };
+    const [a, b] = await Promise.all([ensureFresh(config, expired), ensureFresh(config, { ...expired })]);
+    assert.equal(calls, 1);
+    assert.equal(a.access_token, "fresh-access");
+    assert.equal(b.access_token, "fresh-access");
+    assert.equal(a.refresh_token, "fresh-refresh");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

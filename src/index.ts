@@ -347,11 +347,23 @@ async function tokenRequest(c,params){
     headers:{"Content-Type":"application/x-www-form-urlencoded"},
     body:new URLSearchParams({...params,client_id:c.clientId,client_secret:c.clientSecret})}));
 }
-async function ensureFresh(c,tokens){
+// Deduplicate refreshes within a Worker isolate. The map key is a digest,
+// never the raw refresh token. Cloudflare may run multiple isolates, so this
+// is a best-effort local coordination layer rather than a global lock.
+const REFRESH_IN_FLIGHT = new Map();
+export async function ensureFresh(c,tokens){
   if(tokens.expires_at>Date.now()/1000) return tokens;
   if(tokens.refresh_token){
-    const fresh=await tokenRequest(c,{grant_type:"refresh_token",refresh_token:tokens.refresh_token});
-    fresh.refresh_token??=tokens.refresh_token; return fresh;
+    const digest=await crypto.subtle.digest("SHA-256",enc.encode(tokens.refresh_token));
+    const key=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    let pending=REFRESH_IN_FLIGHT.get(key);
+    if(!pending){
+      pending=tokenRequest(c,{grant_type:"refresh_token",refresh_token:tokens.refresh_token})
+        .then(fresh=>{fresh.refresh_token??=tokens.refresh_token;return fresh;})
+        .finally(()=>REFRESH_IN_FLIGHT.delete(key));
+      REFRESH_IN_FLIGHT.set(key,pending);
+    }
+    return pending;
   }
   throw new Error("Access token expired and no refresh token; reconnect Hevy.");
 }
