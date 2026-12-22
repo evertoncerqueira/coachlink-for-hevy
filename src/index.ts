@@ -338,6 +338,23 @@ async function exerciseCatalog(c,tokens){
     page++;
   }
 }
+async function reportExerciseData(c,tokens,workouts){
+  const ids=[...new Set((workouts||[]).flatMap(w=>(w.exercises||[]).map(e=>e.exercise_template_id).filter(Boolean).map(String)))];
+  const templates=[],historyMaxLoads={};
+  const maxFromHistory=value=>{let max=0;const visit=node=>{if(!node||typeof node!=="object")return;if(Array.isArray(node)){for(const item of node)visit(item);return;}if(node.type!=="warmup"&&node.weight_kg!=null)max=Math.max(max,Number(node.weight_kg)||0);for(const [key,child] of Object.entries(node)){if(key==="type"||key==="weight_kg")continue;if(child&&typeof child==="object")visit(child);}};visit(value);return max;};
+  for(let offset=0;offset<ids.length;offset+=4){
+    const batch=ids.slice(offset,offset+4);
+    const results=await Promise.all(batch.map(async id=>{
+      const [template,history]=await Promise.all([
+        hevyRequest(`${c.apiBase}/v1/exercise_templates/${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${tokens.access_token}`}}).catch(()=>null),
+        hevyRequest(`${c.apiBase}/v1/exercise_history/${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${tokens.access_token}`}}).catch(()=>null)
+      ]);
+      return {id,exerciseTemplate:template?.exercise_template||template?.exercise||template,historyMax:maxFromHistory(history)};
+    }));
+    for(const result of results){if(result.exerciseTemplate?.id!=null)templates.push(result.exerciseTemplate);if(result.historyMax>0)historyMaxLoads[result.id]=result.historyMax;}
+  }
+  return {templates,historyMaxLoads};
+}
 async function routineFolders(c,tokens){
   const folders=[]; let page=1;
   while(true){
@@ -395,7 +412,7 @@ html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
 body{margin:0;padding:30px 20px 52px;background:radial-gradient(ellipse at 50% -18%,rgba(42,104,180,.16),transparent 48%),var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .wrap{width:min(100%,920px);margin:0 auto}
 header{display:flex;align-items:center;gap:13px;margin:0 0 28px;padding:0 2px}
-.mark{width:46px;height:46px;border:1px solid rgba(108,164,255,.3);border-radius:15px;background:linear-gradient(145deg,#2c7bea,#174b9c);display:grid;place-items:center;flex:none;box-shadow:0 8px 24px rgba(36,112,220,.22)}
+.brand-link{display:flex;align-items:center;gap:13px;color:var(--text);text-decoration:none;flex:none}.brand-link:hover{color:var(--text);opacity:.92}.mark{width:46px;height:46px;border:1px solid rgba(108,164,255,.3);border-radius:15px;background:linear-gradient(145deg,#2c7bea,#174b9c);display:grid;place-items:center;flex:none;box-shadow:0 8px 24px rgba(36,112,220,.22)}
 .mark svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round}
 h1{font-size:25px;line-height:1.1;font-weight:800;letter-spacing:-.8px;margin:0}
 h1 .for-hevy{color:#90a2b7;font-size:14px;font-weight:600;letter-spacing:0;margin-left:3px}
@@ -510,12 +527,12 @@ button.ex-create{color:#9fc4ff;border-top:1px solid var(--line);border-radius:0 
 .exercise-comparison>div:not(.comparison-arrow){min-width:0}.exercise-comparison span{display:block;color:var(--subtle);font-size:9px;font-weight:800;letter-spacing:.09em}.exercise-comparison strong{display:block;font-size:13px;margin:4px 0;overflow-wrap:anywhere}.exercise-comparison small{display:block;color:var(--muted);font-size:10px}.comparison-arrow{text-align:center;color:#7891ad}
 .exercise-stats{display:flex;justify-content:space-between;gap:10px;padding-top:10px;color:var(--muted);font-size:10px}.exercise-stats strong{color:var(--text);font-size:11px;margin-left:4px}
 .workout-list{border:1px solid var(--line);border-radius:13px;overflow:hidden}.workout-row{display:grid;grid-template-columns:90px minmax(0,1fr) 58px;gap:12px;align-items:center;padding:11px 13px;border-bottom:1px solid rgba(38,52,69,.72);font-size:12px}.workout-row:last-child{border-bottom:0}.workout-row span{color:var(--muted)}.workout-row strong{overflow-wrap:anywhere}
-.share-panel{padding:18px;border:1px solid var(--line);border-radius:15px;background:rgba(8,14,21,.35)}.share-panel h3{margin:0 0 4px}.share-panel .eyebrow{margin-bottom:5px}.share-panel textarea{min-height:230px;margin-top:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55}
+.report-insights{margin:22px 0}.insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.insight-item{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(8,14,21,.3)}.insight-item span{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.insight-item strong{display:block;overflow-wrap:anywhere;font-size:14px;line-height:1.35}.share-panel{padding:18px;border:1px solid var(--line);border-radius:15px;background:rgba(8,14,21,.35)}.share-panel h3{margin:0 0 4px}.share-panel .eyebrow{margin-bottom:5px}.share-panel textarea{min-height:230px;margin-top:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55}
 .empty-state{padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px}
-@media(max-width:640px){.report-cta-panel{align-items:stretch;flex-direction:column;padding:16px}.report-cta-button{width:100%}.report-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-stat{padding:12px}.report-stat strong{font-size:20px}.exercise-list{grid-template-columns:1fr}.workout-row{grid-template-columns:72px minmax(0,1fr) 48px;gap:8px;padding:10px;font-size:11px}.share-panel{padding:14px}}
+@media(max-width:640px){header{gap:10px;flex-wrap:wrap;margin-bottom:20px}.brand-link{gap:9px}h1{font-size:22px}.badge{margin-left:auto}.language-switch{margin-left:auto}.report-insights{margin:18px 0}.insight-grid{gap:8px}.insight-item{padding:11px}.insight-item strong{font-size:13px}.report-cta-panel{align-items:stretch;flex-direction:column;padding:16px}.report-cta-button{width:100%}.report-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-stat{padding:12px}.report-stat strong{font-size:20px}.exercise-list{grid-template-columns:1fr}.workout-row{grid-template-columns:72px minmax(0,1fr) 48px;gap:8px;padding:10px;font-size:11px}.share-panel{padding:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 `;
-const page=(lang,inner)=>`<!doctype html><html lang='${lang==="pt"?"pt-BR":"en"}' style='background:#090d12;color-scheme:dark'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#090d12'><meta name='description' content='${lang==="pt"?"Importe treinos prescritos pelo seu coach, revise exercícios e organize suas rotinas no Hevy.":"Import your coach\'s workouts, review exercises, and organize your routines in Hevy."}'><title>${lang==="pt"?"CoachLink — seu treino, organizado no Hevy":"CoachLink — your training, organized in Hevy"}</title><style>${CSS}</style></head><body><div class='wrap'><header><span class='mark' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 1 0-5.6-5.6L11.6 7.6'/><path d='M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 1 0 5.6 5.6l1.8-1.8'/></svg></span><h1>CoachLink <span class='for-hevy'>for Hevy</span></h1><span class='badge'>${esc(t(lang,"badge"))}</span><nav class="language-switch" aria-label="Language"><a href="/language?lang=en">EN</a><span aria-hidden="true">·</span><a href="/language?lang=pt">PT-BR</a></nav></header><main>${inner}</main><footer><p class='small'>${esc(t(lang,"footer"))}</p></footer></div><script>document.querySelectorAll('.language-switch a').forEach(a=>{a.href+='&return='+encodeURIComponent(location.pathname+location.search)})</script></body></html>`;
+const page=(lang,inner)=>`<!doctype html><html lang='${lang==="pt"?"pt-BR":"en"}' style='background:#090d12;color-scheme:dark'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#090d12'><meta name='description' content='${lang==="pt"?"Importe treinos prescritos pelo seu coach, revise exercícios e organize suas rotinas no Hevy.":"Import your coach\'s workouts, review exercises, and organize your routines in Hevy."}'><title>${lang==="pt"?"CoachLink — seu treino, organizado no Hevy":"CoachLink — your training, organized in Hevy"}</title><style>${CSS}</style></head><body><div class='wrap'><header><a class="brand-link" href="/" aria-label="CoachLink — home"><span class='mark' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 1 0-5.6-5.6L11.6 7.6'/><path d='M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 1 0 5.6 5.6l1.8-1.8'/></svg></span><h1>CoachLink <span class='for-hevy'>for Hevy</span></h1></a><span class='badge'>${esc(t(lang,"badge"))}</span><nav class="language-switch" aria-label="Language"><a href="/language?lang=en">EN</a><span aria-hidden="true">·</span><a href="/language?lang=pt">PT-BR</a></nav></header><main>${inner}</main><footer><p class='small'>${esc(t(lang,"footer"))}</p></footer></div><script>document.querySelectorAll('.language-switch a').forEach(a=>{a.href+='&return='+encodeURIComponent(location.pathname+location.search)})</script></body></html>`;
 const WEBHOOK_SEEN=new Set(); // best-effort idempotency per isolate; persist in KV later
 
 export default {
@@ -603,7 +620,9 @@ export default {
           if(batch.length && Math.min(...batch.map(w=>Date.parse(w.start_time)||0))<cutoff) break;
           pageNo++;
         }
-        const report=buildWorkoutReport(workouts,days,new Date(),lang);
+        let templates=[],historyMaxLoads={};
+        try { ({templates,historyMaxLoads}=await reportExerciseData(c,session.tokens,workouts)); } catch { /* report remains available without enrichment */ }
+        const report=buildWorkoutReport(workouts,days,new Date(),lang,templates,historyMaxLoads);
         const content=renderWorkoutReportPage(report,days,lang,t,esc);
         return respond(page(lang,content));
       }
