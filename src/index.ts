@@ -308,12 +308,37 @@ async function openSession(secret,value){
 }
 
 // ---------- Hevy client ----------
+const HEVY_READ_CACHE = new Map();
+const HEVY_CACHE_TTL_MS = 5 * 60 * 1000;
 async function hevyRequest(url,{method="GET",headers={},body=null}={}){
-  const resp=await fetch(url,{method,headers,body});
+  const cacheable=method==="GET" && /\/v1\/exercise_templates(?:\?|\/|$)/.test(url);
+  let cacheKey=null;
+  if(cacheable){
+    const digest=await crypto.subtle.digest("SHA-256",enc.encode(headers.Authorization||""));
+    const tokenKey=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    cacheKey=tokenKey+":"+url;
+    const cached=HEVY_READ_CACHE.get(cacheKey);
+    if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
+    if(cached) HEVY_READ_CACHE.delete(cacheKey);
+  }
+  let resp;
+  for(let attempt=0;attempt<2;attempt++){
+    resp=await fetch(url,{method,headers,body});
+    if(resp.status!==429 || method!=="GET" || attempt===1) break;
+    const raw=resp.headers.get("Retry-After");
+    let delay=raw==null?500:(/^\\d+(?:\\.\\d+)?$/.test(raw)?Number(raw)*1000:Math.max(0,Date.parse(raw)-Date.now()));
+    if(!Number.isFinite(delay)||delay<0) delay=500;
+    if(delay>2000) break;
+    await new Promise(resolve=>setTimeout(resolve,delay));
+  }
   const text=await resp.text();
   let json={}; try{ json=text?JSON.parse(text):{}; }catch{ /* non-JSON */ }
-  if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; throw err; }
+  if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; err.retryAfter=resp.headers.get("Retry-After"); throw err; }
   if(text&&!Object.keys(json).length) json={_raw:text.trim()};
+  if(cacheKey){
+    HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+HEVY_CACHE_TTL_MS});
+    while(HEVY_READ_CACHE.size>120) HEVY_READ_CACHE.delete(HEVY_READ_CACHE.keys().next().value);
+  }
   return json;
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
