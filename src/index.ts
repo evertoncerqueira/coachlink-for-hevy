@@ -875,6 +875,14 @@ export default {
 
       return respond(page(lang,`<p>${esc(t(lang,"not_found"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),404);
     }catch(err){
+      if(err?.status===429){
+        const message=lang==="pt"?"A API do Hevy está limitando temporariamente as solicitações. Aguarde um pouco e tente novamente.":"Hevy's API is temporarily rate-limiting requests. Please wait a moment and try again.";
+        return respond(page(lang,"<p class='warn'>"+message+"</p><p><a href='/'>"+esc(t(lang,"home"))+"</a></p>"),429);
+      }
+      if(err?.status===401){
+        const message=lang==="pt"?"Sua conexão com o Hevy expirou ou foi revogada. Reconecte sua conta para continuar.":"Your Hevy connection expired or was revoked. Reconnect your account to continue.";
+        return respond(page(lang,"<p class='warn'>"+message+"</p><p><a class='btn' href='/auth/login'>"+esc(t(lang,"reconnect"))+"</a></p>"),401);
+      }
       return respond(page(lang,`<p class='warn'>${esc(t(lang,"generic_error"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),502);
     }
   },
