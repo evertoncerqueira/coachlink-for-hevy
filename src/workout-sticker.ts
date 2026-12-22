@@ -98,9 +98,9 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
             ctx.fillStyle=blue;ctx.beginPath();ctx.arc(15,55,5,0,Math.PI*2);ctx.fill();
           }else if(style==="athlete"){
             // Rounded training badge: softer silhouette, orange outline and a simple dumbbell emblem.
-            ctx.shadowColor="rgba(255,113,56,.22)";ctx.shadowBlur=22;
+            // Keep the outer transparent area clean: no canvas shadow or glow.
+            ctx.shadowColor="transparent";ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
             rounded(18,24,1044,472,48,"rgba(7,13,21,.97)",orange,6);
-            ctx.shadowBlur=0;
             // Dumbbell icon inside a circular orange badge.
             ctx.fillStyle="rgba(255,113,56,.14)";
             ctx.beginPath();ctx.arc(104,112,48,0,Math.PI*2);ctx.fill();
