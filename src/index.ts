@@ -3,6 +3,7 @@ import { spreadsheetToCoachText } from "./spreadsheet.ts";
 import { buildWorkoutReport } from "./report.ts";
 import { renderWorkoutReportPage } from "./report-view.ts";
 import { renderWorkoutStickerPage } from "./workout-sticker.ts";
+import { renderPrivacyPage } from "./privacy.ts";
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
@@ -307,12 +308,37 @@ async function openSession(secret,value){
 }
 
 // ---------- Hevy client ----------
+const HEVY_READ_CACHE = new Map();
+const HEVY_CACHE_TTL_MS = 5 * 60 * 1000;
 async function hevyRequest(url,{method="GET",headers={},body=null}={}){
-  const resp=await fetch(url,{method,headers,body});
+  const cacheable=method==="GET" && /\/v1\/exercise_templates(?:\?|\/|$)/.test(url);
+  let cacheKey=null;
+  if(cacheable){
+    const digest=await crypto.subtle.digest("SHA-256",enc.encode(headers.Authorization||""));
+    const tokenKey=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    cacheKey=tokenKey+":"+url;
+    const cached=HEVY_READ_CACHE.get(cacheKey);
+    if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
+    if(cached) HEVY_READ_CACHE.delete(cacheKey);
+  }
+  let resp;
+  for(let attempt=0;attempt<2;attempt++){
+    resp=await fetch(url,{method,headers,body});
+    if(resp.status!==429 || method!=="GET" || attempt===1) break;
+    const raw=resp.headers.get("Retry-After");
+    let delay=raw==null?500:(/^\d+(?:\.\d+)?$/.test(raw)?Number(raw)*1000:Math.max(0,Date.parse(raw)-Date.now()));
+    if(!Number.isFinite(delay)||delay<0) delay=500;
+    if(delay>2000) break;
+    await new Promise(resolve=>setTimeout(resolve,delay));
+  }
   const text=await resp.text();
   let json={}; try{ json=text?JSON.parse(text):{}; }catch{ /* non-JSON */ }
-  if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; throw err; }
+  if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; err.retryAfter=resp.headers.get("Retry-After"); throw err; }
   if(text&&!Object.keys(json).length) json={_raw:text.trim()};
+  if(cacheKey){
+    HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+HEVY_CACHE_TTL_MS});
+    while(HEVY_READ_CACHE.size>120) HEVY_READ_CACHE.delete(HEVY_READ_CACHE.keys().next().value);
+  }
   return json;
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
@@ -341,20 +367,18 @@ async function exerciseCatalog(c,tokens){
 }
 async function reportExerciseData(c,tokens,workouts){
   const ids=[...new Set((workouts||[]).flatMap(w=>(w.exercises||[]).map(e=>e.exercise_template_id).filter(Boolean).map(String)))];
-  const templates=[],historyMaxLoads={};
-  const maxFromHistory=value=>{let max=0;const visit=node=>{if(!node||typeof node!=="object")return;if(Array.isArray(node)){for(const item of node)visit(item);return;}if(node.type!=="warmup"&&node.weight_kg!=null)max=Math.max(max,Number(node.weight_kg)||0);for(const [key,child] of Object.entries(node)){if(key==="type"||key==="weight_kg")continue;if(child&&typeof child==="object")visit(child);}};visit(value);return max;};
+  const templates=[];
   for(let offset=0;offset<ids.length;offset+=4){
     const batch=ids.slice(offset,offset+4);
     const results=await Promise.all(batch.map(async id=>{
-      const [template,history]=await Promise.all([
-        hevyRequest(`${c.apiBase}/v1/exercise_templates/${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${tokens.access_token}`}}).catch(()=>null),
-        hevyRequest(`${c.apiBase}/v1/exercise_history/${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${tokens.access_token}`}}).catch(()=>null)
-      ]);
-      return {id,exerciseTemplate:template?.exercise_template||template?.exercise||template,historyMax:maxFromHistory(history)};
+      const template=await hevyRequest(`${c.apiBase}/v1/exercise_templates/${encodeURIComponent(id)}`,{
+        headers:{Authorization:`Bearer ${tokens.access_token}`}
+      });
+      return template?.exercise_template||template?.exercise||template;
     }));
-    for(const result of results){if(result.exerciseTemplate?.id!=null)templates.push(result.exerciseTemplate);if(result.historyMax>0)historyMaxLoads[result.id]=result.historyMax;}
+    for(const template of results) if(template?.id!=null) templates.push(template);
   }
-  return {templates,historyMaxLoads};
+  return {templates,historyMaxLoads:{}};
 }
 async function routineFolders(c,tokens){
   const folders=[]; let page=1;
@@ -546,7 +570,7 @@ footer>.small{text-align:center;margin:0}
 
 
 `;
-const page=(lang,inner)=>`<!doctype html><html lang='${lang==="pt"?"pt-BR":"en"}' style='background:#090d12;color-scheme:dark'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#090d12'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' href='/icon.svg' type='image/svg+xml'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='description' content='${lang==="pt"?"Importe treinos prescritos pelo seu coach, revise exercícios e organize suas rotinas no Hevy.":"Import your coach\'s workouts, review exercises, and organize your routines in Hevy."}'><title>${lang==="pt"?"CoachLink — seu treino, organizado no Hevy":"CoachLink — your training, organized in Hevy"}</title><style>${CSS}</style></head><body><div class='wrap'><header><a class="brand-link" href="/" aria-label="CoachLink — home"><span class='mark' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 1 0-5.6-5.6L11.6 7.6'/><path d='M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 1 0 5.6 5.6l1.8-1.8'/></svg></span><h1>CoachLink <span class='for-hevy'>for Hevy</span></h1></a><span class='badge'>${esc(t(lang,"badge"))}</span><nav class="language-switch" aria-label="Language"><a href="/language?lang=en">EN</a><span aria-hidden="true">·</span><a href="/language?lang=pt">PT-BR</a></nav></header><main>${inner}</main><footer><nav class="footer-nav" aria-label="${lang==='pt'?'Navegação principal':'Main navigation'}"><a href="/" aria-label="${lang==='pt'?'Importar treino':'Import workout'}"><span class="footer-nav-icon" aria-hidden="true">＋</span><span>${lang==='pt'?'Importar':'Import'}</span></a><a href="/report" aria-label="${lang==='pt'?'Relatório de treino':'Workout report'}"><span class="footer-nav-icon" aria-hidden="true">▥</span><span>${lang==='pt'?'Relatório':'Report'}</span></a><a href="/sticker" aria-label="Sticker"><span class="footer-nav-icon" aria-hidden="true">▧</span><span>Sticker</span></a></nav><p class='small'>${esc(t(lang,"footer"))}</p></footer></div><aside class='install-prompt' id='install-prompt' role='dialog' hidden><span class='install-prompt-icon'>↗</span><div class='install-prompt-copy'><strong>${lang==='pt'?'Leve o CoachLink com você':'Take CoachLink with you'}</strong><p id='install-description'>${lang==='pt'?'Instale no celular para acessar seus treinos como um aplicativo.':'Install on your phone for app-like access to your training.'}</p></div><div class='install-prompt-actions'><button type='button' id='install-action'>${lang==='pt'?'Instalar':'Install'}</button><button type='button' class='secondary' id='install-dismiss'>${lang==='pt'?'Agora não':'Not now'}</button></div></aside><script>document.querySelectorAll('.language-switch a').forEach(a=>{a.href+='&return='+encodeURIComponent(location.pathname+location.search)})</script><script>(()=>{const p=document.getElementById('install-prompt');if(!p)return;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;const key='coachlink-install-dismissed-v1';let deferred=null;const show=()=>{try{if(!standalone&&!localStorage.getItem(key))p.hidden=false}catch{}};const hide=()=>{p.hidden=true;try{localStorage.setItem(key,'1')}catch{}};const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone;const action=document.getElementById('install-action');if(ios){document.getElementById('install-description').textContent='${lang==='pt'?'No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.':'In Safari, tap Share, then Add to Home Screen.'}';action.textContent='${lang==='pt'?'Entendi':'Got it'}';action.addEventListener('click',hide);setTimeout(show,1400)}else{addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;action.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;hide()},{once:true});show()})}document.getElementById('install-dismiss').addEventListener('click',hide);addEventListener('appinstalled',()=>p.hidden=true);if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}),{once:true})})();</script></body></html>`;
+const page=(lang,inner)=>`<!doctype html><html lang='${lang==="pt"?"pt-BR":"en"}' style='background:#090d12;color-scheme:dark'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#090d12'><link rel='manifest' href='/manifest.webmanifest'><link rel='icon' href='/icon.svg' type='image/svg+xml'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='description' content='${lang==="pt"?"Importe treinos prescritos pelo seu coach, revise exercícios e organize suas rotinas no Hevy.":"Import your coach\'s workouts, review exercises, and organize your routines in Hevy."}'><title>${lang==="pt"?"CoachLink — seu treino, organizado no Hevy":"CoachLink — your training, organized in Hevy"}</title><style>${CSS}</style></head><body><div class='wrap'><header><a class="brand-link" href="/" aria-label="CoachLink — home"><span class='mark' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 1 0-5.6-5.6L11.6 7.6'/><path d='M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 1 0 5.6 5.6l1.8-1.8'/></svg></span><h1>CoachLink <span class='for-hevy'>for Hevy</span></h1></a><span class='badge'>${esc(t(lang,"badge"))}</span><nav class="language-switch" aria-label="Language"><a href="/language?lang=en">EN</a><span aria-hidden="true">·</span><a href="/language?lang=pt">PT-BR</a></nav></header><main>${inner}</main><footer><nav class="footer-nav" aria-label="${lang==='pt'?'Navegação principal':'Main navigation'}"><a href="/" aria-label="${lang==='pt'?'Importar treino':'Import workout'}"><span class="footer-nav-icon" aria-hidden="true">＋</span><span>${lang==='pt'?'Importar':'Import'}</span></a><a href="/report" aria-label="${lang==='pt'?'Relatório de treino':'Workout report'}"><span class="footer-nav-icon" aria-hidden="true">▥</span><span>${lang==='pt'?'Relatório':'Report'}</span></a><a href="/sticker" aria-label="Sticker"><span class="footer-nav-icon" aria-hidden="true">▧</span><span>Sticker</span></a><a href="/privacy" aria-label="Privacy"><span class="footer-nav-icon" aria-hidden="true">⌑</span><span>Privacy / Privacidade</span></a></nav><p class='small'>${esc(t(lang,"footer"))}</p></footer></div><aside class='install-prompt' id='install-prompt' role='dialog' hidden><span class='install-prompt-icon'>↗</span><div class='install-prompt-copy'><strong>${lang==='pt'?'Leve o CoachLink com você':'Take CoachLink with you'}</strong><p id='install-description'>${lang==='pt'?'Instale no celular para acessar seus treinos como um aplicativo.':'Install on your phone for app-like access to your training.'}</p></div><div class='install-prompt-actions'><button type='button' id='install-action'>${lang==='pt'?'Instalar':'Install'}</button><button type='button' class='secondary' id='install-dismiss'>${lang==='pt'?'Agora não':'Not now'}</button></div></aside><script>document.querySelectorAll('.language-switch a').forEach(a=>{a.href+='&return='+encodeURIComponent(location.pathname+location.search)})</script><script>(()=>{const p=document.getElementById('install-prompt');if(!p)return;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;const key='coachlink-install-dismissed-v1';let deferred=null;const show=()=>{try{if(!standalone&&!localStorage.getItem(key))p.hidden=false}catch{}};const hide=()=>{p.hidden=true;try{localStorage.setItem(key,'1')}catch{}};const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone;const action=document.getElementById('install-action');if(ios){document.getElementById('install-description').textContent='${lang==='pt'?'No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.':'In Safari, tap Share, then Add to Home Screen.'}';action.textContent='${lang==='pt'?'Entendi':'Got it'}';action.addEventListener('click',hide);setTimeout(show,1400)}else{addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;action.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;hide()},{once:true});show()})}document.getElementById('install-dismiss').addEventListener('click',hide);addEventListener('appinstalled',()=>p.hidden=true);if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}),{once:true})})();</script></body></html>`;
 const WEBHOOK_SEEN=new Set(); // best-effort idempotency per isolate; persist in KV later
 
 export default {
@@ -579,6 +603,7 @@ export default {
       if(request.method==="HEAD"&&(url.pathname==="/"||url.pathname==="/healthz")) return respond(null,200,"text/plain");
       if(url.pathname==="/healthz"&&request.method==="GET")
         return json({ok:true,mock_mode:c.mockMode,oauth_ready:Boolean(c.clientId&&c.clientSecret)});
+      if(url.pathname==="/privacy"&&request.method==="GET") return respond(page(lang,renderPrivacyPage(lang,esc)));
       if(url.pathname==="/manifest.webmanifest"&&request.method==="GET") return respond(JSON.stringify({id:"/",name:"CoachLink for Hevy",short_name:"CoachLink",start_url:"/",scope:"/",display:"standalone",background_color:"#090d12",theme_color:"#090d12",icons:[{src:"/icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any maskable"}]}),200,"application/manifest+json; charset=utf-8");
       if(url.pathname==="/icon.svg"&&request.method==="GET") return respond("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='#090d12'/><rect x='48' y='48' width='416' height='416' rx='104' fill='#2168c4'/><text x='256' y='330' text-anchor='middle' font-size='260' font-family='Arial' font-weight='700' fill='white'>C</text></svg>",200,"image/svg+xml; charset=utf-8");
       if(url.pathname==="/sw.js"&&request.method==="GET") return respond("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));",200,"application/javascript; charset=utf-8",{"Cache-Control":"no-cache","Service-Worker-Allowed":"/"});
@@ -850,6 +875,14 @@ export default {
 
       return respond(page(lang,`<p>${esc(t(lang,"not_found"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),404);
     }catch(err){
+      if(err?.status===429){
+        const message=lang==="pt"?"A API do Hevy está limitando temporariamente as solicitações. Aguarde um pouco e tente novamente.":"Hevy's API is temporarily rate-limiting requests. Please wait a moment and try again.";
+        return respond(page(lang,"<p class='warn'>"+message+"</p><p><a href='/'>"+esc(t(lang,"home"))+"</a></p>"),429);
+      }
+      if(err?.status===401){
+        const message=lang==="pt"?"Sua conexão com o Hevy expirou ou foi revogada. Reconecte sua conta para continuar.":"Your Hevy connection expired or was revoked. Reconnect your account to continue.";
+        return respond(page(lang,"<p class='warn'>"+message+"</p><p><a class='btn' href='/auth/login'>"+esc(t(lang,"reconnect"))+"</a></p>"),401);
+      }
       return respond(page(lang,`<p class='warn'>${esc(t(lang,"generic_error"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),502);
     }
   },
