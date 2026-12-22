@@ -58,15 +58,35 @@ English is the first-visit default, with an EN / PT-BR selector persisted in the
 
 ## Current status and limitations
 
-**Development and validation stage.** PR #1 delivered the import/report foundation, PR #2 the EN-default language switch, PR #3 the localized report body, and PR #4 the final review (flicker fix, Markdown-table parsing fix, CSRF, localized errors, report previous-period fetch), PR #5 mock mode off in production, and PR #6 manual catalog search, custom-exercise creation, shoulder-press aliases and the routine folder selector — all merged to master and deployed on 2026-12-18. Validation with real Hevy data, the integration review and the Hevy Labs submission are still pending.
+CoachLink is in active development and validation. The current production
+application includes workout import with a review-before-write flow, Hevy
+OAuth, a 7/15/30-day training report, and workout sticker/Stories generation.
+The public privacy policy is available at
+[coachlink.evertonlima.net/privacy](https://coachlink.evertonlima.net/privacy).
 
-- Mock mode is **off in production** (COACHLINK_MOCK_MODE=0 in wrangler.jsonc, disabled 2026-12-18 with the owner's explicit authorization): approving a preview creates a real routine in the connected Hevy account. Preview builds keep COACHLINK_MOCK_MODE=1, where approval only shows the payload.
-- XLSX upload is not supported. Export as CSV UTF-8 or copy the table.
-- The webhook validates HMAC and acknowledges supported events; it does not fetch workout details or generate reports.
-- Webhook duplicate detection is in-memory and not durable.
-- OAuth tokens are held in an encrypted session cookie, not a persistent server-side token store.
-- Report body and main UI follow the selected language; exercise names stay as returned by Hevy.
-- Run tests and validation before production promotion.
+- **Production mode:** mock mode is disabled in production. After connecting
+  Hevy, approving an import writes the approved routine to the connected
+  account. Preview/local builds can use mock mode to inspect the payload
+  without writing to Hevy.
+- **Supported uploads:** CSV, TSV, and TXT up to 2 MB. XLSX is not supported;
+  export as UTF-8 CSV or paste the table.
+- **OAuth/session:** tokens are stored in an AES-GCM-encrypted HttpOnly
+  browser cookie, not a persistent server-side token store. Concurrent
+  refresh requests are deduplicated within each Worker isolate; this is not
+  a distributed lock across isolates.
+- **Hevy API:** the app reads exercise templates, routine folders, workouts,
+  and workout details as needed. API rate limits can temporarily prevent a
+  request; the app handles HTTP 429 responses with a bounded retry.
+- **Webhooks:** signatures are validated and supported notifications are
+  acknowledged. Duplicate detection is in-memory and is not durable.
+- **Sharing:** reports are copied manually by the user. CoachLink does not
+  automatically message a coach or post to social networks.
+- **Language:** English is the first-visit default; the interface and report
+  body can be switched to Portuguese (Brazil). Exercise names remain as
+  returned by Hevy.
+- **Validation:** run the automated tests and complete a production smoke
+  test after any deployment. No production deployment is performed as part
+  of ordinary code review.
 
 ## Quick start
 
