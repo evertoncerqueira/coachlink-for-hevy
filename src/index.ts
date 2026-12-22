@@ -351,7 +351,7 @@ async function tokenRequest(c,params){
 // never the raw refresh token. Cloudflare may run multiple isolates, so this
 // is a best-effort local coordination layer rather than a global lock.
 const REFRESH_IN_FLIGHT = new Map();
-async function ensureFresh(c,tokens){
+export async function ensureFresh(c,tokens){
   if(tokens.expires_at>Date.now()/1000) return tokens;
   if(tokens.refresh_token){
     const digest=await crypto.subtle.digest("SHA-256",enc.encode(tokens.refresh_token));
