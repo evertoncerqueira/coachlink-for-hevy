@@ -30,6 +30,21 @@ test("routine payload shape", () => {
   assert.equal(payload.routine.folder_id, null);
 });
 
+test("security headers are applied to application responses", async () => {
+  const res = await req("/healthz");
+  assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(res.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
+  assert.match(res.headers.get("Content-Security-Policy") || "", /frame-ancestors 'none'/);
+});
+
+test("oversized webhook payload is rejected before signature processing", async () => {
+  const body = "x".repeat(64 * 1024 + 1);
+  const res = await req("/hevy-webhook", { method: "POST", body });
+  assert.equal(res.status, 413);
+  assert.deepEqual(await res.json(), { ok: false, error: "payload_too_large" });
+});
+
 test("healthz + home + webhook + oauth redirect", async () => {
   const h = await (await req("/healthz")).json();
   assert.equal(h.ok, true); assert.equal(h.mock_mode, true); assert.equal(h.oauth_ready, true);
