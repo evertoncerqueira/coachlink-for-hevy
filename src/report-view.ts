@@ -19,8 +19,18 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
   const copyLabel = esc(pt ? "Copiar resumo para WhatsApp" : "Copy WhatsApp summary");
   const copiedLabel = esc(pt ? "Copiado!" : "Copied!");
   const copyFail = esc(pt ? "Selecione e copie o texto manualmente" : "Select and copy the text manually");
+  const i = report.insights || {};
+  const insightCards = [
+    [pt ? "Músculo mais treinado" : "Most trained muscle", i.topMuscle ? `${i.topMuscle.name} · ${i.topMuscle.sets} ${pt ? "séries" : "sets"}` : "—"],
+    [pt ? "Exercício mais frequente" : "Most frequent exercise", i.topExercise ? `${i.topExercise.name} · ${i.topExercise.sessions} ${pt ? "sessões" : "sessions"}` : "—"],
+    [pt ? "Divisão mais realizada" : "Most repeated split", i.topSplit ? `${i.topSplit.name} · ${i.topSplit.sessions} ${pt ? "vezes" : "times"}` : "—"],
+    [i.personalBest?.verifiedAllTime ? (pt ? "Recorde pessoal de carga" : "All-time heaviest load") : (pt ? "Maior carga no período" : "Heaviest load in period"), i.personalBest ? `${i.personalBest.name} · ${n(i.personalBest.weight)} kg` : "—"]
+  ];
+  const insightMarkup = insightCards.filter(([,value]) => value !== "—").map(([label,value]) => `<div class="insight-item"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("");
   const storyData = JSON.stringify({
     pt, days, sessions:s.sessions, sets:s.sets, volume:n(s.volume), duration,
+    muscle: i.topMuscle?.name || null, muscleSets: i.topMuscle?.sets || 0,
+    best: i.personalBest ? { name:i.personalBest.name, weight:n(i.personalBest.weight), allTime:i.personalBest.verifiedAllTime } : null,
     volumeDelta, highlight: report.highlights?.[0] ? {
       name:report.highlights[0].name, before:report.highlights[0].priorSetLabel,
       after:report.highlights[0].currentSetLabel
@@ -36,6 +46,7 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
       <div class="report-stat"><span>${pt ? "Tempo total" : "Total time"}</span><strong>${duration}</strong><small>${s.averageDurationMinutes ? `${s.averageDurationMinutes} min ${pt ? "por treino" : "per workout"}` : "—"}</small></div>
       <div class="report-stat"><span>${pt ? "Volume estimado" : "Estimated volume"}</span><strong>${n(s.volume)} <em>kg</em></strong><small>${esc(volumeDelta)}</small></div>
     </div>
+    ${insightMarkup ? `<section class="report-insights"><div class="section-head"><h3>${pt ? "Destaques do período" : "Period highlights"}</h3><span class="section-note">${pt ? "Dados registrados no Hevy" : "Based on Hevy records"}</span></div><div class="insight-grid">${insightMarkup}</div></section>` : ""}
     <section class="share-panel"><div><span class="eyebrow">${pt ? "PRONTO PARA COMPARTILHAR" : "READY TO SHARE"}</span><h3>${pt ? "Resumo para o treinador" : "Coach-ready summary"}</h3><p class="small">${pt ? "Texto compacto, organizado para copiar e enviar pelo WhatsApp." : "A compact, readable summary to copy and send via WhatsApp."}</p></div>
       <textarea id="report-text" rows="12" readonly aria-label="${pt ? "Resumo do relatório" : "Report summary"}">${esc(report.text)}</textarea>
       <div class="action-row"><button type="button" id="copy-report" data-copied="${copiedLabel}" data-failed="${copyFail}">${copyLabel}</button><a class="btn secondary" href="/">${esc(t(lang, "home"))}</a></div>
@@ -103,22 +114,39 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
           ctx.fillStyle="#8dbaff";ctx.font="500 22px system-ui";ctx.letterSpacing="0px";
           ctx.fillText(card.sub.slice(0,36),x+30,y+202);
         });
-        ctx.beginPath();ctx.roundRect(76,1010,928,390,30);ctx.fillStyle="#1a3045";ctx.fill();
+        if(storyData.muscle || storyData.best){
+          ctx.beginPath();ctx.roundRect(76,1000,928,112,24);ctx.fillStyle="#142538";ctx.fill();
+          if(storyData.muscle){
+            ctx.fillStyle="#9fb2c7";ctx.font="700 19px system-ui";ctx.letterSpacing="1px";
+            ctx.fillText(storyData.pt?"MÚSCULO MAIS TREINADO":"MOST TRAINED MUSCLE",108,1040);
+            ctx.fillStyle="#f4f7fb";ctx.font="800 29px system-ui";ctx.letterSpacing="0px";
+            const muscleText=storyData.muscle+" · "+storyData.muscleSets+(storyData.pt?" séries":" sets");
+            ctx.fillText(muscleText.length>29?muscleText.slice(0,28)+"…":muscleText,108,1085);
+          }
+          if(storyData.best){
+            ctx.fillStyle="#9fb2c7";ctx.font="700 19px system-ui";ctx.letterSpacing="1px";
+            ctx.fillText(storyData.pt?(storyData.best.allTime?"RECORDE DE CARGA":"MAIOR CARGA NO PERÍODO"):(storyData.best.allTime?"ALL-TIME LOAD RECORD":"HEAVIEST LOAD IN PERIOD"),610,1040);
+            ctx.fillStyle="#f4f7fb";ctx.font="800 29px system-ui";ctx.letterSpacing="0px";
+            const bestText=storyData.best.weight+" kg · "+storyData.best.name;
+            ctx.fillText(bestText.length>27?bestText.slice(0,26)+"…":bestText,610,1085);
+          }
+        }
+        ctx.beginPath();ctx.roundRect(76,1140,928,310,30);ctx.fillStyle="#1a3045";ctx.fill();
         ctx.fillStyle="#8dbaff";ctx.font="700 24px system-ui";ctx.letterSpacing="4px";
-        ctx.fillText(storyData.pt?"DESTAQUE DA SEMANA":"WEEKLY HIGHLIGHT",116,1080);
+        ctx.fillText(storyData.pt?"DESTAQUE DA SEMANA":"WEEKLY HIGHLIGHT",116,1210);
         if(storyData.highlight){
           ctx.fillStyle="#f4f7fb";ctx.font="800 42px system-ui";ctx.letterSpacing="-1px";
           const name=storyData.highlight.name.length>28?storyData.highlight.name.slice(0,27)+"…":storyData.highlight.name;
-          ctx.fillText(name,116,1170);
+          ctx.fillText(name,116,1300);
           ctx.fillStyle="#9fb2c7";ctx.font="500 27px system-ui";ctx.letterSpacing="0px";
-          ctx.fillText(storyData.highlight.before+"   →",116,1250);
+          ctx.fillText(storyData.highlight.before+"   →",116,1370);
           ctx.fillStyle="#73dfb0";ctx.font="800 36px system-ui";
-          ctx.fillText(storyData.highlight.after,116,1320);
+          ctx.fillText(storyData.highlight.after,116,1430);
         }else{
           ctx.fillStyle="#f4f7fb";ctx.font="700 38px system-ui";ctx.letterSpacing="0px";
-          ctx.fillText(storyData.pt?"Consistência também é evolução.":"Consistency is progress, too.",116,1205);
+          ctx.fillText(storyData.pt?"Consistência também é evolução.":"Consistency is progress, too.",116,1335);
           ctx.fillStyle="#9fb2c7";ctx.font="500 26px system-ui";
-          ctx.fillText(storyData.pt?"Cada treino conta. Continue!":"Every workout counts. Keep going!",116,1280);
+          ctx.fillText(storyData.pt?"Cada treino conta. Continue!":"Every workout counts. Keep going!",116,1400);
         }
         ctx.fillStyle="#71869d";ctx.font="500 22px system-ui";ctx.letterSpacing="1px";
         ctx.fillText(storyData.pt?"DADOS REGISTRADOS NO HEVY":"LOGGED WITH HEVY",80,1810);

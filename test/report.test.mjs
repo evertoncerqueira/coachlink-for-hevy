@@ -50,3 +50,21 @@ test("report body follows selected language", () => {
   assert.match(buildWorkoutReport([], 7, now, "en").text, /TRAINING REPORT/);
   assert.match(buildWorkoutReport([], 7, now, "pt").text, /RELATÓRIO DE TREINO/);
 });
+
+test("adds muscle, frequency, split and verified all-time load insights", () => {
+  const now = new Date("2026-12-18T12:00:00Z");
+  const workouts = [
+    { title:"Treino A", start_time:"2026-12-15T10:00:00Z", exercises:[{exercise_template_id:"ex-1",title:"Supino reto",sets:[
+      {type:"normal",weight_kg:80,reps:8},{type:"warmup",weight_kg:20,reps:10}
+    ]}]},
+    { title:"Treino A", start_time:"2026-12-17T10:00:00Z", exercises:[{exercise_template_id:"ex-1",title:"Supino reto",sets:[
+      {type:"normal",weight_kg:85,reps:6},{type:"normal",weight_kg:80,reps:8}
+    ]}]}
+  ];
+  const result=buildWorkoutReport(workouts,7,now,"pt",[{id:"ex-1",primary_muscle_group:"chest"}],{"ex-1":120});
+  assert.deepEqual(result.insights.topMuscle,{name:"Peito",sets:3});
+  assert.deepEqual(result.insights.topExercise,{name:"Supino reto",sessions:2});
+  assert.deepEqual(result.insights.topSplit,{name:"Treino A",sessions:2});
+  assert.deepEqual(result.insights.personalBest,{name:"Supino reto",weight:120,verifiedAllTime:true});
+  assert.match(result.text,/Recorde pessoal de carga: Supino reto — 120 kg/);
+});
