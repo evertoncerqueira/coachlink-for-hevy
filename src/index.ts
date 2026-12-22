@@ -328,17 +328,20 @@ async function invalidateExerciseTemplateCache(accessToken){
 export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   const workoutRead=method==="GET" && url.includes("/v1/workouts");
   const templateRead=method==="GET" && url.includes("/v1/exercise_templates");
-  const cacheable=(workoutRead||templateRead) && headers["X-CoachLink-Refresh"]!=="1";
+  const eligibleForCache=workoutRead||templateRead;
+  const cacheable=eligibleForCache && headers["X-CoachLink-Refresh"]!=="1";
   let cacheKey=null;
-  if(cacheable){
+  if(eligibleForCache){
     const digest=await crypto.subtle.digest("SHA-256",enc.encode(headers.Authorization||""));
     const tokenKey=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
     cacheKey=tokenKey+":"+url;
-    const cached=HEVY_READ_CACHE.get(cacheKey);
-    if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
-    if(cached) HEVY_READ_CACHE.delete(cacheKey);
-    const pending=HEVY_READ_IN_FLIGHT.get(cacheKey);
-    if(pending) return JSON.parse(await pending);
+    if(cacheable){
+      const cached=HEVY_READ_CACHE.get(cacheKey);
+      if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
+      if(cached) HEVY_READ_CACHE.delete(cacheKey);
+      const pending=HEVY_READ_IN_FLIGHT.get(cacheKey);
+      if(pending) return JSON.parse(await pending);
+    }
   }
   const outboundHeaders={...headers};
   delete outboundHeaders["X-CoachLink-Refresh"];
@@ -364,9 +367,9 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
     }
     return json;
   })();
-  if(cacheKey) HEVY_READ_IN_FLIGHT.set(cacheKey,requestPromise);
+  if(cacheable) HEVY_READ_IN_FLIGHT.set(cacheKey,requestPromise);
   try{return await requestPromise;}
-  finally{if(cacheKey&&HEVY_READ_IN_FLIGHT.get(cacheKey)===requestPromise) HEVY_READ_IN_FLIGHT.delete(cacheKey);}
+  finally{if(cacheable&&HEVY_READ_IN_FLIGHT.get(cacheKey)===requestPromise) HEVY_READ_IN_FLIGHT.delete(cacheKey);}
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
 async function tokenRequest(c,params){
