@@ -60,14 +60,15 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
         const styleButtons=[...document.querySelectorAll("[data-style]")];
         let style="minimal", blob=null, objectUrl=null;
         const styleDescription=document.getElementById("sticker-style-description");
-        const descriptions={minimal:"${pt?"Minimal: apenas título e métricas, sem moldura ou decoração.":"Minimal: just title and metrics, without frames or decoration."}",athlete:"${pt?"Athlete: badge esportivo compacto, inspirado na referência enviada.":"Athlete: compact sports badge inspired by your reference."}",social:"${pt?"Social: composição de Stories com uma métrica principal em destaque.":"Social: story layout with one hero metric in focus."}"};
+        const descriptions={minimal:"${pt?"Minimal: assinatura pequena, só título e dois dados essenciais.":"Minimal: a small signature with just the title and two key stats."}",athlete:"${pt?"Athlete: badge esportivo agressivo, com recortes e contorno laranja.":"Athlete: compact sports badge inspired by your reference."}",social:"${pt?"Social: composição de Stories com uma métrica principal em destaque.":"Social: story layout with one hero metric in focus."}"};
         const text=(value,max=28)=>value.length>max?value.slice(0,max-1)+"…":value;
         const draw=async()=>{
-          const canvas=document.createElement("canvas"); canvas.width=1080; canvas.height=520;
+          const compact=style==="minimal";
+          const canvas=document.createElement("canvas");
+          canvas.width=compact?760:1080; canvas.height=compact?210:520;
           const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("Canvas unavailable");
-          const blue="#3187f6", blueLight="#8dbaff", white="#f4f7fb", muted="#a9bbce";
-          const metrics=data.metrics.slice(0,3);
-          const title=text(data.title,34);
+          const blue="#3187f6", blueLight="#8dbaff", white="#f4f7fb", muted="#a9bbce", orange="#ff7138";
+          const metrics=data.metrics.slice(0,6), title=text(data.title,34);
           const rounded=(x,y,w,h,r,fill,stroke,line=2)=>{
             ctx.beginPath();ctx.roundRect(x,y,w,h,r);
             if(fill){ctx.fillStyle=fill;ctx.fill();}
@@ -75,60 +76,67 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
           };
           const fit=(value,maxWidth,size,weight=800)=>{
             let s=size;ctx.font=weight+" "+s+"px system-ui";
-            while(ctx.measureText(value).width>maxWidth&&s>24){s-=2;ctx.font=weight+" "+s+"px system-ui";}
+            while(ctx.measureText(value).width>maxWidth&&s>18){s-=2;ctx.font=weight+" "+s+"px system-ui";}
             return s;
           };
           ctx.save();ctx.lineJoin="round";ctx.lineCap="round";
           if(style==="minimal"){
-            // Minimal: no card, no decorative frame — only clean typography and a compact metric row.
-            ctx.fillStyle=white;ctx.font="800 56px system-ui";fit(title,920,56);ctx.fillText(title,54,112);
-            ctx.fillStyle=muted;ctx.font="500 24px system-ui";ctx.fillText(data.date||"COACHLINK",56,154);
-            ctx.strokeStyle="rgba(244,247,251,.35)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(56,188);ctx.lineTo(1024,188);ctx.stroke();
-            const count=Math.max(1,metrics.length), cell=968/count;
-            metrics.forEach((m,i)=>{
-              const x=56+i*cell;
-              if(i){ctx.strokeStyle="rgba(169,187,206,.35)";ctx.beginPath();ctx.moveTo(x-18,224);ctx.lineTo(x-18,390);ctx.stroke();}
-              ctx.fillStyle=blueLight;ctx.font="700 21px system-ui";ctx.fillText(m.label, x, 270);
-              ctx.fillStyle=white;const size=fit(m.value,cell-32,52);ctx.font="800 "+size+"px system-ui";ctx.fillText(m.value,x,340);
+            // A genuinely small floating signature: no card, no frame, just a title and two compact facts.
+            const chosen=metrics.slice(0,2);
+            ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=8;ctx.shadowOffsetY=2;
+            ctx.fillStyle=white;ctx.font="800 34px system-ui";
+            const titleSize=fit(title,650,34,800);ctx.font="800 "+titleSize+"px system-ui";ctx.fillText(title,30,65);
+            ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+            ctx.fillStyle=blueLight;ctx.font="700 16px system-ui";ctx.letterSpacing="2px";
+            ctx.fillText(data.date||"COACHLINK",32,94);ctx.letterSpacing="0px";
+            chosen.forEach((m,i)=>{
+              const x=32+i*350;
+              if(i){ctx.fillStyle=muted;ctx.fillText("·",350,151);}
+              ctx.fillStyle=muted;ctx.font="600 15px system-ui";ctx.fillText(m.label,x,139);
+              ctx.fillStyle=white;const size=fit(m.value,285,29,800);ctx.font="800 "+size+"px system-ui";ctx.fillText(m.value,x,179);
             });
-            ctx.fillStyle=muted;ctx.font="600 18px system-ui";ctx.fillText("COACHLINK",56,456);
+            ctx.fillStyle=blue;ctx.beginPath();ctx.arc(15,55,5,0,Math.PI*2);ctx.fill();
           }else if(style==="athlete"){
-            // Athlete: bold, framed sports badge inspired by the supplied reference.
-            ctx.shadowColor="rgba(49,135,246,.24)";ctx.shadowBlur=24;
-            rounded(18,24,1044,472,54,"rgba(9,16,26,.96)",blue,7);ctx.shadowBlur=0;
-            ctx.fillStyle=blue;ctx.beginPath();ctx.moveTo(48,72);ctx.lineTo(112,72);ctx.lineTo(48,150);ctx.closePath();ctx.fill();
-            ctx.fillStyle=white;ctx.font="italic 900 76px system-ui";fit(title,760,76,900);ctx.fillText(title,140,142);
-            ctx.fillStyle=muted;ctx.font="italic 600 32px system-ui";ctx.fillText((data.pt?"Treino":"Workout")+" · "+(data.date||""),142,188);
-            ctx.strokeStyle="rgba(169,187,206,.42)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(62,220);ctx.lineTo(1018,220);ctx.stroke();
-            const count=Math.max(1,metrics.length), cell=956/count;
-            metrics.forEach((m,i)=>{
-              const x=62+i*cell;
-              if(i){ctx.strokeStyle="rgba(169,187,206,.42)";ctx.beginPath();ctx.moveTo(x,254);ctx.lineTo(x,432);ctx.stroke();}
-              ctx.fillStyle=blueLight;ctx.font="700 20px system-ui";ctx.fillText(m.label,x+20,292);
-              const size=fit(m.value,cell-42,54);ctx.fillStyle=white;ctx.font="italic 900 "+size+"px system-ui";ctx.fillText(m.value,x+20,366);
+            // Aggressive sports patch: angular silhouette, orange race-stripe outline, condensed/italic hierarchy.
+            ctx.shadowColor="rgba(255,113,56,.28)";ctx.shadowBlur=24;
+            ctx.beginPath();ctx.moveTo(54,24);ctx.lineTo(1026,24);ctx.lineTo(1062,76);ctx.lineTo(1026,496);ctx.lineTo(54,496);ctx.lineTo(18,444);ctx.lineTo(18,76);ctx.closePath();
+            ctx.fillStyle="rgba(7,13,21,.97)";ctx.fill();ctx.strokeStyle=orange;ctx.lineWidth=7;ctx.stroke();ctx.shadowBlur=0;
+            ctx.fillStyle=orange;ctx.beginPath();ctx.moveTo(18,76);ctx.lineTo(150,76);ctx.lineTo(94,94);ctx.lineTo(18,94);ctx.closePath();ctx.fill();
+            ctx.fillStyle=white;let size=fit(title,790,78,900);ctx.font="italic 900 "+size+"px system-ui";ctx.fillText(title,74,150);
+            ctx.fillStyle=orange;ctx.font="900 20px system-ui";ctx.letterSpacing="4px";ctx.fillText("TRAINING COMPLETE",78,190);ctx.letterSpacing="0px";
+            ctx.fillStyle=muted;ctx.font="600 24px system-ui";ctx.fillText(data.date||"",790,190);
+            ctx.strokeStyle="rgba(255,113,56,.7)";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(74,218);ctx.lineTo(1006,218);ctx.stroke();
+            const shown=metrics.slice(0,3), cell=920/Math.max(1,shown.length);
+            shown.forEach((m,i)=>{
+              const x=74+i*cell;
+              if(i){ctx.strokeStyle="rgba(255,113,56,.48)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-18,252);ctx.lineTo(x-18,425);ctx.stroke();}
+              ctx.fillStyle=orange;ctx.font="800 19px system-ui";ctx.fillText(m.label,x,286);
+              size=fit(m.value,cell-40,58,900);ctx.fillStyle=white;ctx.font="italic 900 "+size+"px system-ui";ctx.fillText(m.value,x,366);
             });
-            ctx.fillStyle=blueLight;ctx.font="800 18px system-ui";ctx.letterSpacing="3px";ctx.fillText("COACHLINK  /  TRAINING RECAP",64,462);ctx.letterSpacing="0px";
+            ctx.fillStyle=muted;ctx.font="800 17px system-ui";ctx.letterSpacing="3px";ctx.fillText("COACHLINK  /  WORKOUT RECAP",76,456);ctx.letterSpacing="0px";
           }else{
-            // Social: story-ready editorial layout with one hero stat and supporting metrics.
+            // Social: retain the approved editorial card, now using up to six real metrics.
             rounded(18,24,1044,472,42,"rgba(12,24,40,.96)",null);
             rounded(18,24,14,472,7,blue,null);
-            ctx.fillStyle=blueLight;ctx.font="800 20px system-ui";ctx.letterSpacing="4px";ctx.fillText("TODAY'S WIN",64,86);ctx.letterSpacing="0px";
-            ctx.fillStyle=white;ctx.font="900 68px system-ui";ctx.fillText(data.pt?"TREINO CONCLUÍDO":"WORKOUT DONE",64,166);
-            ctx.fillStyle=muted;ctx.font="600 28px system-ui";ctx.fillText(title,66,212);
-            const hero=metrics[0], secondary=metrics.slice(1,3);
+            ctx.fillStyle=blueLight;ctx.font="800 20px system-ui";ctx.letterSpacing="4px";ctx.fillText("TODAY'S WIN",64,82);ctx.letterSpacing="0px";
+            ctx.fillStyle=white;ctx.font="900 62px system-ui";ctx.fillText(data.pt?"TREINO CONCLUÍDO":"WORKOUT DONE",64,154);
+            ctx.fillStyle=muted;ctx.font="600 25px system-ui";ctx.fillText(title,66,198);
+            const hero=metrics[0], supporting=metrics.slice(1,6);
             if(hero){
-              ctx.fillStyle=blueLight;ctx.font="700 20px system-ui";ctx.fillText(hero.label,66,302);
-              const size=fit(hero.value,430,88,900);ctx.fillStyle=white;ctx.font="900 "+size+"px system-ui";ctx.fillText(hero.value,64,400);
+              ctx.fillStyle=blueLight;ctx.font="700 19px system-ui";ctx.fillText(hero.label,66,290);
+              size=fit(hero.value,420,82,900);ctx.fillStyle=white;ctx.font="900 "+size+"px system-ui";ctx.fillText(hero.value,64,382);
             }
-            if(secondary.length){
-              ctx.strokeStyle="rgba(169,187,206,.35)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(560,258);ctx.lineTo(560,424);ctx.stroke();
-              secondary.forEach((m,i)=>{
-                const y=310+i*96;
-                ctx.fillStyle=muted;ctx.font="700 18px system-ui";ctx.fillText(m.label,602,y-14);
-                const size=fit(m.value,390,42,800);ctx.fillStyle=white;ctx.font="800 "+size+"px system-ui";ctx.fillText(m.value,602,y+34);
+            if(supporting.length){
+              ctx.strokeStyle="rgba(169,187,206,.35)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(530,236);ctx.lineTo(530,432);ctx.stroke();
+              const cols=supporting.length>2?2:1;
+              supporting.forEach((m,i)=>{
+                const col=i>=3?1:0, row=i%3, x=col?800:574, y=270+row*76;
+                if(col===1&&i===3){ctx.strokeStyle="rgba(169,187,206,.22)";ctx.beginPath();ctx.moveTo(778,250);ctx.lineTo(778,430);ctx.stroke();}
+                ctx.fillStyle=muted;ctx.font="700 15px system-ui";ctx.fillText(m.label,x,y-12);
+                size=fit(m.value,190,31,800);ctx.fillStyle=white;ctx.font="800 "+size+"px system-ui";ctx.fillText(m.value,x,y+25);
               });
             }
-            ctx.fillStyle=blueLight;ctx.font="700 18px system-ui";ctx.fillText("COACHLINK  ·  "+(data.date||"").toUpperCase(),66,460);
+            ctx.fillStyle=blueLight;ctx.font="700 17px system-ui";ctx.fillText("COACHLINK  ·  "+(data.date||"").toUpperCase(),66,460);
           }
           ctx.restore();
           return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));
