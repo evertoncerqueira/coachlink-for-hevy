@@ -22,8 +22,8 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
   ].filter(item => item.value);
   const data = JSON.stringify({ title:String(workout.title || (pt?"Treino":"Workout")), date, metrics, pt }).replace(/</g,"\\u003c");
   const labels = pt
-    ? { eyebrow:"SEU TREINO. SUA FOTO.", intro:"Escolha um estilo e gere um PNG transparente para sobrepor à sua foto.", minimal:"Minimal", athlete:"Athlete", social:"Social", generate:"Gerar sticker", generating:"Gerando…", download:"Salvar PNG", share:"Compartilhar", back:"Voltar", complete:"TRAINING COMPLETE", recap:"COACHLINK — WORKOUT RECAP", empty:"Este treino não tem métricas suficientes para gerar um sticker." }
-    : { eyebrow:"YOUR WORKOUT. YOUR PHOTO.", intro:"Choose a style and create a transparent PNG overlay for your photo.", minimal:"Minimal", athlete:"Athlete", social:"Social", generate:"Generate sticker", generating:"Generating…", download:"Save PNG", share:"Share", back:"Back", complete:"TRAINING COMPLETE", recap:"COACHLINK — WORKOUT RECAP", empty:"This workout does not have enough metrics to create a sticker." };
+    ? { eyebrow:"SEU TREINO. SUA FOTO.", intro:"Escolha um estilo e gere um PNG transparente para sobrepor à sua foto.", minimal:"Minimal", athlete:"Athlete", social:"Social", download:"Salvar PNG", share:"Compartilhar", back:"Voltar", complete:"TRAINING COMPLETE", recap:"COACHLINK — WORKOUT RECAP", empty:"Este treino não tem métricas suficientes para gerar um sticker." }
+    : { eyebrow:"YOUR WORKOUT. YOUR PHOTO.", intro:"Choose a style and create a transparent PNG overlay for your photo.", minimal:"Minimal", athlete:"Athlete", social:"Social", download:"Save PNG", share:"Share", back:"Back", complete:"TRAINING COMPLETE", recap:"COACHLINK — WORKOUT RECAP", empty:"This workout does not have enough metrics to create a sticker." };
   return `
     <section class="hero"><span class="eyebrow">${labels.eyebrow}</span><h2>${pt?"Sticker do último treino":"Last workout sticker"}</h2><p>${labels.intro}</p></section>
     <section class="share-panel">
@@ -35,7 +35,7 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
       </div>
       <p class="small sticker-style-description" id="sticker-style-description">${pt?"Minimal: só o essencial. Athlete: badge esportivo. Social: destaque pronto para Stories.":"Minimal: essentials only. Athlete: sports badge. Social: story-ready highlight."}</p>
       <div class="sticker-preview-wrap" id="sticker-preview-wrap"><img id="sticker-preview" alt="${pt?"Prévia do sticker transparente":"Transparent sticker preview"}" hidden></div>
-      <div class="action-row"><button type="button" id="generate-sticker">${labels.generate}</button><a class="btn secondary" href="/sticker?refresh=1" id="refresh-sticker" data-loading-label="${pt?"Buscando treino…":"Loading workout…"}">${pt?"↻ Buscar treino novo":"↻ Check for a new workout"}</a><a class="btn secondary" href="/report">${labels.back}</a></div>
+      <div class="action-row"><a class="btn secondary" href="/sticker?refresh=1" id="refresh-sticker" data-loading-label="${pt?"Atualizando treino…":"Refreshing workout…"}">${pt?"↻ Atualizar treino":"↻ Refresh workout"}</a><a class="btn secondary" href="/report">${labels.back}</a></div>
       <div class="action-row" id="sticker-actions" hidden><button type="button" id="share-sticker">${labels.share}</button></div>
       <p class="small" id="sticker-status" aria-live="polite"></p>
     </section>
@@ -53,7 +53,6 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
       (() => {
         const data=JSON.parse(document.getElementById("sticker-data").textContent);
         const preview=document.getElementById("sticker-preview");
-        const generate=document.getElementById("generate-sticker");
         const actions=document.getElementById("sticker-actions");
         const status=document.getElementById("sticker-status");
         const styleButtons=[...document.querySelectorAll("[data-style]")];
@@ -166,15 +165,12 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
           return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));
         };
         const render=async()=>{
-          generate.disabled=true;generate.textContent="${labels.generating}";
           try{
             blob=await draw();if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(blob);
             preview.src=objectUrl;preview.hidden=false;actions.hidden=false;status.textContent="";
           }catch(e){status.textContent=String(e.message||e);}
-          finally{generate.disabled=false;generate.textContent="${labels.generate}";}
         };
         styleButtons.forEach(button=>button.addEventListener("click",()=>{style=button.dataset.style;styleButtons.forEach(b=>b.classList.toggle("active",b===button));styleDescription.textContent=descriptions[style];if(blob)render();}));
-        generate.addEventListener("click",render);
         document.getElementById("share-sticker").addEventListener("click",async()=>{
           if(!blob)return;
           const file=new File([blob],"coachlink-workout-recap.png",{type:"image/png"});
