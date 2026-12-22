@@ -340,7 +340,7 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
       if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
       if(cached) HEVY_READ_CACHE.delete(cacheKey);
       const pending=HEVY_READ_IN_FLIGHT.get(cacheKey);
-      if(pending) return JSON.parse(await pending);
+      if(pending) return pending;
     }
   }
   const outboundHeaders={...headers};
