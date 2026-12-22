@@ -450,6 +450,26 @@ async function createCustomExercise(c,tokens,title){
 }
 
 // ---------- HTTP ----------
+async function readBodyLimited(request, maxBytes){
+  const declared=Number(request.headers.get("Content-Length"));
+  if(Number.isFinite(declared)&&declared>maxBytes) return null;
+  if(!request.body) return new Uint8Array();
+  const reader=request.body.getReader(), chunks=[];
+  let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done) break;
+      total+=value.byteLength;
+      if(total>maxBytes){ await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  }finally{ reader.releaseLock(); }
+  const body=new Uint8Array(total); let offset=0;
+  for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.byteLength;}
+  return body;
+}
+
 const CSS=`:root{color-scheme:dark;--bg:#090d12;--surface:#111821;--surface-2:#151f2b;--surface-3:#1b2837;--line:#263445;--text:#f4f7fb;--muted:#9aa9ba;--subtle:#718195;--accent:#4c91ff;--accent-strong:#2878f0;--accent-soft:rgba(76,145,255,.12);--success:#43c98b;--warning:#f2bd62;--danger:#f07878;--radius:18px;--shadow:0 18px 50px rgba(0,0,0,.22)}
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
@@ -604,7 +624,16 @@ export default {
     session.csrf??=b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
     const csrfField=`<input type='hidden' name='csrf' value='${session.csrf}'>`;
     const respond=async(body,status=200,ctype="text/html; charset=utf-8",extra={})=>{
-      const headers={"Content-Type":ctype,...extra};
+      const headers={
+        "Content-Type":ctype,
+        "X-Content-Type-Options":"nosniff",
+        "Referrer-Policy":"strict-origin-when-cross-origin",
+        "X-Frame-Options":"DENY",
+        "Permissions-Policy":"camera=(), microphone=(), geolocation=()",
+        "Cross-Origin-Opener-Policy":"same-origin",
+        "Content-Security-Policy":"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'",
+        ...extra
+      };
       if(c.sessionSecret) headers["Set-Cookie"]=
         `cl_sid=${await sealSession(c.sessionSecret,session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
       return new Response(body,{status,headers});
@@ -653,7 +682,9 @@ export default {
       }
 
       if(url.pathname==="/hevy-webhook"&&request.method==="POST"){
-        const raw=await request.text();
+        const rawBytes=await readBodyLimited(request,64*1024);
+        if(rawBytes===null) return json({ok:false,error:"payload_too_large"},413);
+        const raw=dec.decode(rawBytes);
         if(!c.clientSecret) return json({ok:false,error:"webhook_not_configured"},503);
         const signature=request.headers.get("Hevy-Signature")||"";
         const received=signature.replace(/^sha256=/,"").toLowerCase();
@@ -716,7 +747,10 @@ export default {
           <label for='workout-file'>${esc(t(lang,"file_label"))}</label><input id='workout-file' type='file' name='file' accept='.csv,.tsv,.txt'><div class="action-row"><button>${esc(t(lang,"preview_btn"))} →</button><a class="text-link" href='/report'>${esc(t(lang,"view_report"))} ↗</a></div></form><div class="divider"></div><p class="small">${esc(t(lang,"no_ai_note"))}</p>`));      }
 
       if(url.pathname==="/preview"&&request.method==="POST"){
-        const form=await request.formData();
+        const bodyBytes=await readBodyLimited(request,2097152+65536);
+        if(bodyBytes===null) return respond(page(lang,`<p class='warn'>${esc(t(lang,"file_too_large"))}</p>`),413);
+        const boundedRequest=new Request(request.url,{method:request.method,headers:request.headers,body:bodyBytes});
+        const form=await boundedRequest.formData();
         if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),403);
         let sourceText=String(form.get("text")||"").trim();
         const upload=form.get("file");
