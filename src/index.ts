@@ -1,6 +1,7 @@
 // @ts-nocheck — plain-JS Worker (zero deps); types added incrementally.
 import { spreadsheetToCoachText } from "./spreadsheet.ts";
 import { buildWorkoutReport } from "./report.ts";
+import { renderWorkoutReportPage } from "./report-view.ts";
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
@@ -495,6 +496,23 @@ button.ex-create{color:#9fc4ff;border-top:1px solid var(--line);border-radius:0 
 .ex-create-plus{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;background:var(--accent-soft);border:1px solid rgba(76,145,255,.35);font-size:16px;line-height:1}
 @media(max-width:820px){.preview-head{display:none}.preview-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"coach conf" "match match" "rx rx";gap:13px 12px;padding:15px}.coach-cell{padding-top:2px}.conf-cell{padding-top:0;text-align:right}.cell-label{display:block}.rx-cell{gap:8px}.rx-field label{font-size:9px;letter-spacing:.04em}.ex-results{max-height:min(320px,55vh)}}
 @media(max-width:640px){header{flex-wrap:wrap}.badge{order:3;margin-left:0}body{padding:18px 12px 32px}.wrap{width:100%}header{margin-bottom:18px}h1{font-size:22px}.badge{font-size:9px;padding:5px 8px}main{padding:20px 16px;border-radius:17px}.hero h2{font-size:28px}.form-grid{grid-template-columns:1fr;gap:0}.action-row{align-items:stretch}.action-row button,.action-row a.btn{width:100%}.report-stats{gap:8px}.stat{padding:12px 10px}.stat strong{font-size:21px}.stat span{font-size:10px}}
+.report-cta-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:19px 20px;margin:0 0 26px;border:1px solid rgba(76,145,255,.36);border-radius:16px;background:linear-gradient(115deg,rgba(42,103,179,.18),rgba(13,23,34,.9));box-shadow:0 12px 28px rgba(0,0,0,.16)}
+.report-cta-panel .eyebrow{margin-bottom:5px}.report-cta-panel h3{font-size:18px;margin:0 0 4px}.report-cta-panel p{color:var(--muted);font-size:13px;margin:0;max-width:520px}.report-cta-button{white-space:nowrap;flex:none}
+.report-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0 26px}
+.report-stat{min-width:0;padding:15px;background:#0d1722;border:1px solid var(--line);border-radius:13px}
+.report-stat>span,.report-stat small{display:block;color:var(--muted);font-size:11px}.report-stat strong{display:block;margin:5px 0 3px;font-size:clamp(19px,2.5vw,26px);line-height:1.2;letter-spacing:-.6px;overflow-wrap:anywhere}.report-stat strong em{font-size:12px;font-style:normal;color:var(--muted)}
+.report-section{margin:28px 0}.exercise-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.exercise-card{padding:15px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,rgba(27,40,55,.72),rgba(13,21,31,.92));min-width:0}
+.exercise-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.exercise-title-wrap{min-width:0}.exercise-title-wrap h4{font-size:14px;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}.exercise-meta{font-size:11px;color:var(--muted)}
+.progress-pill{display:inline-flex;flex:none;padding:5px 8px;border-radius:999px;font-size:10px;font-weight:700;background:#202d3b;color:#c2d0df;border:1px solid #34485f}
+.progress-pill.up{background:rgba(67,201,139,.1);border-color:rgba(67,201,139,.3);color:#7fe0b2}.progress-pill.down{background:rgba(240,120,120,.1);border-color:rgba(240,120,120,.3);color:#f3a0a0}.progress-pill.mixed{background:rgba(242,189,98,.1);border-color:rgba(242,189,98,.3);color:#f2cb85}
+.exercise-comparison{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;gap:8px;padding:13px 0 11px;margin-top:8px;border-bottom:1px solid rgba(38,52,69,.8)}
+.exercise-comparison>div:not(.comparison-arrow){min-width:0}.exercise-comparison span{display:block;color:var(--subtle);font-size:9px;font-weight:800;letter-spacing:.09em}.exercise-comparison strong{display:block;font-size:13px;margin:4px 0;overflow-wrap:anywhere}.exercise-comparison small{display:block;color:var(--muted);font-size:10px}.comparison-arrow{text-align:center;color:#7891ad}
+.exercise-stats{display:flex;justify-content:space-between;gap:10px;padding-top:10px;color:var(--muted);font-size:10px}.exercise-stats strong{color:var(--text);font-size:11px;margin-left:4px}
+.workout-list{border:1px solid var(--line);border-radius:13px;overflow:hidden}.workout-row{display:grid;grid-template-columns:90px minmax(0,1fr) 58px;gap:12px;align-items:center;padding:11px 13px;border-bottom:1px solid rgba(38,52,69,.72);font-size:12px}.workout-row:last-child{border-bottom:0}.workout-row span{color:var(--muted)}.workout-row strong{overflow-wrap:anywhere}
+.share-panel{padding:18px;border:1px solid var(--line);border-radius:15px;background:rgba(8,14,21,.35)}.share-panel h3{margin:0 0 4px}.share-panel .eyebrow{margin-bottom:5px}.share-panel textarea{min-height:230px;margin-top:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55}
+.empty-state{padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px}
+@media(max-width:640px){.report-cta-panel{align-items:stretch;flex-direction:column;padding:16px}.report-cta-button{width:100%}.report-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-stat{padding:12px}.report-stat strong{font-size:20px}.exercise-list{grid-template-columns:1fr}.workout-row{grid-template-columns:72px minmax(0,1fr) 48px;gap:8px;padding:10px;font-size:11px}.share-panel{padding:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 `;
 const page=(lang,inner)=>`<!doctype html><html lang='${lang==="pt"?"pt-BR":"en"}' style='background:#090d12;color-scheme:dark'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='theme-color' content='#090d12'><meta name='description' content='${lang==="pt"?"Importe treinos prescritos pelo seu coach, revise exercícios e organize suas rotinas no Hevy.":"Import your coach\'s workouts, review exercises, and organize your routines in Hevy."}'><title>${lang==="pt"?"CoachLink — seu treino, organizado no Hevy":"CoachLink — your training, organized in Hevy"}</title><style>${CSS}</style></head><body><div class='wrap'><header><span class='mark' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 1 0-5.6-5.6L11.6 7.6'/><path d='M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 1 0 5.6 5.6l1.8-1.8'/></svg></span><h1>CoachLink <span class='for-hevy'>for Hevy</span></h1><span class='badge'>${esc(t(lang,"badge"))}</span><nav class="language-switch" aria-label="Language"><a href="/language?lang=en">EN</a><span aria-hidden="true">·</span><a href="/language?lang=pt">PT-BR</a></nav></header><main>${inner}</main><footer><p class='small'>${esc(t(lang,"footer"))}</p></footer></div><script>document.querySelectorAll('.language-switch a').forEach(a=>{a.href+='&return='+encodeURIComponent(location.pathname+location.search)})</script></body></html>`;
@@ -545,7 +563,9 @@ export default {
         session.tokens=await tokenRequest(c,{grant_type:"authorization_code",
           code:q.get("code"),redirect_uri:c.redirectUri});
         delete session.oauth_state;
-        return redirect("/");
+        const next=session.afterAuth||"/";
+        delete session.afterAuth;
+        return redirect(next.startsWith("/")&&!next.startsWith("//")?next:"/");
       }
       if(url.pathname==="/auth/logout"&&request.method==="POST"){
         const form=await request.formData();
@@ -573,8 +593,8 @@ export default {
       }
 
       if(url.pathname==="/report"&&request.method==="GET"){
-        if(!session.tokens) return redirect("/auth/login");
         const days=[7,15,30].includes(Number(q.get("days"))) ? Number(q.get("days")) : 7;
+        if(!session.tokens){ session.afterAuth="/report?days="+days; return redirect("/auth/login"); }
         session.tokens=await ensureFresh(c,session.tokens);
         const cutoff=Date.now()-2*days*86400000, workouts=[]; let pageNo=1, pageCount=1;
         while(pageNo<=pageCount && pageNo<=30){
@@ -584,7 +604,7 @@ export default {
           pageNo++;
         }
         const report=buildWorkoutReport(workouts,days,new Date(),lang);
-        const content=`<section class="hero"><span class="eyebrow">${esc(t(lang,"report_eyebrow"))}</span><h2>${esc(t(lang,"report_title"))}</h2><p>${esc(t(lang,"report_intro"))}</p></section><div class="section-head"><h3>${esc(t(lang,"period"))}</h3><span class="section-note">${esc(t(lang,"hevy_history"))}</span></div><div class="periods"><a class="${days===7?"active":""}" href="/report?days=7">${esc(t(lang,"days7"))}</a><a class="${days===15?"active":""}" href="/report?days=15">${esc(t(lang,"days15"))}</a><a class="${days===30?"active":""}" href="/report?days=30">${esc(t(lang,"days30"))}</a></div><div class="report-stats"><div class="stat"><strong>${report.summary.sessions}</strong><span>${esc(t(lang,"sessions"))}</span></div><div class="stat"><strong>${report.summary.sets}</strong><span>${esc(t(lang,"sets"))}</span></div><div class="stat"><strong>${report.summary.exercises}</strong><span>${esc(t(lang,"exercises"))}</span></div></div><p class="small">${esc(t(lang,"volume_note"))}</p><label for="report-text">${esc(t(lang,"full_report"))}</label><textarea id="report-text" rows="22" readonly>${esc(report.text)}</textarea><div class="action-row"><button type="button" onclick="const ta=document.getElementById(&quot;report-text&quot;);const done=()=>this.textContent=&quot;${esc(t(lang,"copied"))}&quot;;const fail=()=>{ta.focus();ta.select();this.textContent=&quot;${esc(t(lang,"copy_failed"))}&quot;};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(ta.value).then(done).catch(fail)}else{try{ta.select();document.execCommand(&quot;copy&quot;)?done():fail()}catch(e){fail()}}">${esc(t(lang,"copy_report"))}</button><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></div>`;
+        const content=renderWorkoutReportPage(report,days,lang,t,esc);
         return respond(page(lang,content));
       }
       if(url.pathname==="/"&&request.method==="GET"){
@@ -593,7 +613,7 @@ export default {
           ?`<p><span class='ok'>✅ ${esc(t(lang,"connected"))}</span> · <form method='post' action='/auth/logout' style='display:inline'>${csrfField}<button class='text-link' style='background:none;border:0;box-shadow:none;min-height:0;padding:0;color:#8dbaff'>${esc(t(lang,"disconnect"))}</button></form></p>`
           :`<p><a class='btn' href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`;
         const banner=c.mockMode?`<p class='banner'>${esc(t(lang,"mock_banner"))}</p>`:"";
-        return respond(page(lang,`${banner}<section class="hero"><span class="eyebrow">${esc(t(lang,"intro_eyebrow"))}</span><h2>${esc(t(lang,"intro_title"))}</h2><p>${esc(t(lang,"intro_text"))}</p></section><div class="status-row">${auth}</div><div class="section-head"><h3>${esc(t(lang,"import_title"))}</h3><span class="section-note">${esc(t(lang,"review_note"))}</span></div>
+        return respond(page(lang,`${banner}<section class="hero"><span class="eyebrow">${esc(t(lang,"intro_eyebrow"))}</span><h2>${esc(t(lang,"intro_title"))}</h2><p>${esc(t(lang,"intro_text"))}</p></section><div class="status-row">${auth}</div><section class="report-cta-panel"><div><span class="eyebrow">${lang==="pt"?"ACOMPANHE SUA EVOLUÇÃO":"TRACK YOUR PROGRESS"}</span><h3>${lang==="pt"?"Seu relatório está a um clique":"Your training report is one click away"}</h3><p>${lang==="pt"?"Compare seus exercícios e prepare um resumo claro para enviar ao treinador.":"Compare exercise performance and prepare a clear summary for your coach."}</p></div><a class="btn report-cta-button" href="/report">📊 ${lang==="pt"?"Gerar relatório para o coach":"Generate coach report"} →</a></section><div class="section-head"><h3>${esc(t(lang,"import_title"))}</h3><span class="section-note">${esc(t(lang,"review_note"))}</span></div>
           <form method='post' action='/preview' enctype='multipart/form-data'>${csrfField}<label for="workout-text">${esc(t(lang,"paste_label"))}</label>
           <textarea id='workout-text' name='text' rows='9' placeholder="${esc(t(lang,"paste_placeholder"))}"></textarea>
           <label for='week'>${esc(t(lang,"week_label"))}</label><select id='week' name='week'><option value='1'>${esc(t(lang,"week"))} 1</option><option value='2'>${esc(t(lang,"week"))} 2</option><option value='3'>${esc(t(lang,"week"))} 3</option><option value='4'>${esc(t(lang,"week"))} 4</option><option value='5'>${esc(t(lang,"week"))} 5</option><option value='6'>${esc(t(lang,"week"))} 6</option></select><p class='helper'>${esc(t(lang,"week_help"))}</p>
