@@ -91,7 +91,6 @@ export function buildWorkoutReport(workouts, days, now = new Date(), lang = "en"
   const current = dated.filter(w => Date.parse(w.start_time) >= start && Date.parse(w.start_time) <= end);
   const previous = dated.filter(w => Date.parse(w.start_time) >= previousStart && Date.parse(w.start_time) < start);
   const allSorted = dated.slice().sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
-  const currentSorted = current.slice().sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
 
   const aggregate = list => {
     let sets = 0, volume = 0, reps = 0;
