@@ -62,6 +62,22 @@ test("preview -> approve dry-run in mock mode", async () => {
   assert.match(await approve.text(), /Dry-run/);
 });
 
+test("privacy policy is public in both languages and linked from the footer", async () => {
+  const home = await req("/");
+  const homeHtml = await home.text();
+  assert.match(homeHtml, /href="\/privacy"/);
+  const privacy = await req("/privacy");
+  assert.equal(privacy.status, 200);
+  const en = await privacy.text();
+  assert.match(en, /Privacy Policy/);
+  assert.match(en, /Stories cards/);
+  assert.match(en, /does not automatically send your workout data/);
+  const switched = await req("/language?lang=pt");
+  const cookie = switched.headers.get("Set-Cookie").split(";")[0];
+  const pt = await req("/privacy", { headers: { Cookie: cookie } });
+  assert.match(await pt.text(), /Política de Privacidade/);
+});
+
 test("language defaults to English, switches and persists in cookie", async () => {
   const home = await req("/");
   assert.match(await home.text(), /<html lang='en'/);
