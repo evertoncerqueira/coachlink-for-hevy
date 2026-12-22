@@ -114,12 +114,22 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
           ctx.fillStyle="#8dbaff";ctx.font="500 22px system-ui";ctx.letterSpacing="0px";
           ctx.fillText(card.sub.slice(0,36),x+30,y+202);
         });
-        if(storyData.muscle){
+        if(storyData.muscle || storyData.best){
           ctx.beginPath();ctx.roundRect(76,1000,928,112,24);ctx.fillStyle="#142538";ctx.fill();
-          ctx.fillStyle="#9fb2c7";ctx.font="700 21px system-ui";ctx.letterSpacing="2px";
-          ctx.fillText(storyData.pt?"MÚSCULO MAIS TREINADO":"MOST TRAINED MUSCLE",108,1044);
-          ctx.fillStyle="#f4f7fb";ctx.font="800 32px system-ui";ctx.letterSpacing="0px";
-          ctx.fillText(storyData.muscle+" · "+storyData.muscleSets+(storyData.pt?" séries":" sets"),108,1087);
+          if(storyData.muscle){
+            ctx.fillStyle="#9fb2c7";ctx.font="700 19px system-ui";ctx.letterSpacing="1px";
+            ctx.fillText(storyData.pt?"MÚSCULO MAIS TREINADO":"MOST TRAINED MUSCLE",108,1040);
+            ctx.fillStyle="#f4f7fb";ctx.font="800 29px system-ui";ctx.letterSpacing="0px";
+            const muscleText=storyData.muscle+" · "+storyData.muscleSets+(storyData.pt?" séries":" sets");
+            ctx.fillText(muscleText.length>29?muscleText.slice(0,28)+"…":muscleText,108,1085);
+          }
+          if(storyData.best){
+            ctx.fillStyle="#9fb2c7";ctx.font="700 19px system-ui";ctx.letterSpacing="1px";
+            ctx.fillText(storyData.pt?(storyData.best.allTime?"RECORDE DE CARGA":"MAIOR CARGA NO PERÍODO"):(storyData.best.allTime?"ALL-TIME LOAD RECORD":"HEAVIEST LOAD IN PERIOD"),610,1040);
+            ctx.fillStyle="#f4f7fb";ctx.font="800 29px system-ui";ctx.letterSpacing="0px";
+            const bestText=storyData.best.weight+" kg · "+storyData.best.name;
+            ctx.fillText(bestText.length>27?bestText.slice(0,26)+"…":bestText,610,1085);
+          }
         }
         ctx.beginPath();ctx.roundRect(76,1140,928,310,30);ctx.fillStyle="#1a3045";ctx.fill();
         ctx.fillStyle="#8dbaff";ctx.font="700 24px system-ui";ctx.letterSpacing="4px";
