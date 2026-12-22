@@ -3,6 +3,7 @@ import { spreadsheetToCoachText } from "./spreadsheet.ts";
 import { buildWorkoutReport } from "./report.ts";
 import { renderWorkoutReportPage } from "./report-view.ts";
 import { renderWorkoutStickerPage } from "./workout-sticker.ts";
+import { renderPrivacyPage } from "./privacy.ts";
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
