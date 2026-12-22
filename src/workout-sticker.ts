@@ -37,7 +37,7 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
       <p class="small sticker-style-description" id="sticker-style-description">${pt?"Minimal: só o essencial. Athlete: badge esportivo. Social: destaque pronto para Stories.":"Minimal: essentials only. Athlete: sports badge. Social: story-ready highlight."}</p>
       <div class="sticker-preview-wrap" id="sticker-preview-wrap"><img id="sticker-preview" alt="${pt?"Prévia do sticker transparente":"Transparent sticker preview"}" hidden></div>
       <div class="action-row"><button type="button" id="generate-sticker">${labels.generate}</button><a class="btn secondary" href="/report">${labels.back}</a></div>
-      <div class="action-row" id="sticker-actions" hidden><button type="button" id="download-sticker">${labels.download}</button><button type="button" class="secondary" id="share-sticker">${labels.share}</button></div>
+      <div class="action-row" id="sticker-actions" hidden><button type="button" id="share-sticker">${labels.share}</button></div>
       <p class="small" id="sticker-status" aria-live="polite"></p>
     </section>
     <script id="sticker-data" type="application/json">${data}</script>
