@@ -35,7 +35,7 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
       </div>
       <p class="small sticker-style-description" id="sticker-style-description">${pt?"Minimal: só o essencial. Athlete: badge esportivo. Social: destaque pronto para Stories.":"Minimal: essentials only. Athlete: sports badge. Social: story-ready highlight."}</p>
       <div class="sticker-preview-wrap" id="sticker-preview-wrap"><img id="sticker-preview" alt="${pt?"Prévia do sticker transparente":"Transparent sticker preview"}" hidden></div>
-      <div class="action-row"><button type="button" id="generate-sticker">${labels.generate}</button><a class="btn secondary" href="/sticker?refresh=1">${pt?"↻ Buscar treino novo":"↻ Check for a new workout"}</a><a class="btn secondary" href="/report">${labels.back}</a></div>
+      <div class="action-row"><button type="button" id="generate-sticker">${labels.generate}</button><a class="btn secondary" href="/sticker?refresh=1" id="refresh-sticker" data-loading-label="${pt?"Buscando treino…":"Loading workout…"}">${pt?"↻ Buscar treino novo":"↻ Check for a new workout"}</a><a class="btn secondary" href="/report">${labels.back}</a></div>
       <div class="action-row" id="sticker-actions" hidden><button type="button" id="share-sticker">${labels.share}</button></div>
       <p class="small" id="sticker-status" aria-live="polite"></p>
     </section>
@@ -57,6 +57,24 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
         const actions=document.getElementById("sticker-actions");
         const status=document.getElementById("sticker-status");
         const styleButtons=[...document.querySelectorAll("[data-style]")];
+        const refreshSticker=document.getElementById("refresh-sticker");
+        refreshSticker?.addEventListener("click",event=>{
+          if(refreshSticker.dataset.loading){event.preventDefault();return;}
+          refreshSticker.dataset.originalLabel=refreshSticker.textContent;
+          refreshSticker.dataset.loading="1";
+          refreshSticker.setAttribute("aria-disabled","true");
+          refreshSticker.style.pointerEvents="none";
+          refreshSticker.style.opacity=".7";
+          refreshSticker.textContent=refreshSticker.dataset.loadingLabel;
+          setTimeout(()=>{
+            refreshSticker.dataset.loading="";
+            refreshSticker.removeAttribute("aria-disabled");
+            refreshSticker.style.pointerEvents="";
+            refreshSticker.style.opacity="";
+            refreshSticker.textContent=refreshSticker.dataset.originalLabel;
+          },20000);
+        });
+
         let style="minimal", blob=null, objectUrl=null;
         const styleDescription=document.getElementById("sticker-style-description");
         const descriptions={minimal:"${pt?"Minimal: assinatura discreta com duração e exercícios.":"Minimal: a discreet signature with duration and exercise count."}",athlete:"${pt?"Athlete: badge esportivo com duração, exercícios e séries em destaque.":"Athlete: sports badge highlighting duration, exercises and sets."}",social:"${pt?"Social: resumo completo com duração em destaque e indicadores complementares.":"Social: fuller recap with duration in focus and supporting stats."}"};
