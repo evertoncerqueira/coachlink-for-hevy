@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta, ensureFresh } from "../src/index.ts";
+import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta, ensureFresh, hevyRequest } from "../src/index.ts";
 
 const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only", HEVY_CLIENT_SECRET: "test-client-secret" };
 const req = (path, init) => worker.fetch(new Request("https://coachlink.evertonlima.net" + path, init), ENV);
@@ -268,6 +268,27 @@ test("concurrent expired sessions share one OAuth refresh per Worker isolate", a
     assert.equal(a.access_token, "fresh-access");
     assert.equal(b.access_token, "fresh-access");
     assert.equal(a.refresh_token, "fresh-refresh");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("workout GET responses are cached until local-day expiry and explicit refresh bypasses cache", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => new Response(JSON.stringify({ workouts: [{ id: "cache-test-" + (++calls) }] }), {
+    status: 200, headers: { "Content-Type": "application/json" }
+  });
+  try {
+    const url = "https://hevy.example/v1/workouts?page=1&pageSize=10";
+    const headers = { Authorization: "Bearer cache-test-token" };
+    const first = await hevyRequest(url, { headers });
+    const second = await hevyRequest(url, { headers });
+    assert.equal(calls, 1);
+    assert.equal(second.workouts[0].id, first.workouts[0].id);
+    const refreshed = await hevyRequest(url, { headers: { ...headers, "X-CoachLink-Refresh": "1" } });
+    assert.equal(calls, 2);
+    assert.notEqual(refreshed.workouts[0].id, first.workouts[0].id);
   } finally {
     globalThis.fetch = originalFetch;
   }
