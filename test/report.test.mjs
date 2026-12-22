@@ -22,7 +22,7 @@ test("builds a deterministic report and excludes warm-up sets", () => {
   assert.equal(result.summary.volume, 500);
   assert.equal(result.summary.durationMinutes, 60);
   assert.equal(result.exercises[0].currentSetLabel, "50 kg × 10 reps");
-  assert.match(result.text, /Puxada Aberta/);
+  assert.equal(result.exercises[0].name, "Puxada Aberta");
   assert.match(result.text, /500 kg/);
   assert.doesNotMatch(result.text, /EVOLUÇÃO POR EXERCÍCIO/);
 });
