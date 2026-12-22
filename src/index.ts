@@ -670,12 +670,12 @@ export default {
       if(url.pathname==="/sticker"&&request.method==="GET"){
         if(!session.tokens){ session.afterAuth="/sticker"; return redirect("/auth/login"); }
         session.tokens=await ensureFresh(c,session.tokens);
-        const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=1&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+        const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=1&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
         const workouts=(result.workouts||[]).slice().sort((a,b)=>(Date.parse(b.start_time)||0)-(Date.parse(a.start_time)||0));
         let workout=workouts[0]||null;
         if(workout && (!Array.isArray(workout.exercises)||!workout.exercises.length) && workout.id){
           try{
-            const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+            const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
             workout=detail.workout||detail||workout;
           }catch{/* list response remains usable when detail endpoint is unavailable */}
         }
@@ -688,7 +688,7 @@ export default {
         session.tokens=await ensureFresh(c,session.tokens);
         const cutoff=Date.now()-2*days*86400000, workouts=[]; let pageNo=1, pageCount=1;
         while(pageNo<=pageCount && pageNo<=30){
-          const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+          const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
           const batch=result.workouts||[]; workouts.push(...batch); pageCount=Number(result.page_count)||pageNo;
           if(batch.length && Math.min(...batch.map(w=>Date.parse(w.start_time)||0))<cutoff) break;
           pageNo++;
