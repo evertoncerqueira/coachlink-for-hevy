@@ -310,8 +310,11 @@ async function openSession(secret,value){
 // ---------- Hevy client ----------
 const HEVY_READ_CACHE = new Map();
 const HEVY_CACHE_TTL_MS = 5 * 60 * 1000;
+const HEVY_WORKOUT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 async function hevyRequest(url,{method="GET",headers={},body=null}={}){
-  const cacheable=method==="GET" && /\/v1\/exercise_templates(?:\?|\/|$)/.test(url);
+  const workoutRead=method==="GET" && url.includes("/v1/workouts");
+  const templateRead=method==="GET" && url.includes("/v1/exercise_templates");
+  const cacheable=(workoutRead||templateRead) && headers["X-CoachLink-Refresh"]!=="1";
   let cacheKey=null;
   if(cacheable){
     const digest=await crypto.subtle.digest("SHA-256",enc.encode(headers.Authorization||""));
@@ -336,7 +339,7 @@ async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; err.retryAfter=resp.headers.get("Retry-After"); throw err; }
   if(text&&!Object.keys(json).length) json={_raw:text.trim()};
   if(cacheKey){
-    HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+HEVY_CACHE_TTL_MS});
+    HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+(workoutRead?HEVY_WORKOUT_CACHE_TTL_MS:HEVY_CACHE_TTL_MS)});
     while(HEVY_READ_CACHE.size>120) HEVY_READ_CACHE.delete(HEVY_READ_CACHE.keys().next().value);
   }
   return json;
