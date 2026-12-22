@@ -97,23 +97,30 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
             });
             ctx.fillStyle=blue;ctx.beginPath();ctx.arc(15,55,5,0,Math.PI*2);ctx.fill();
           }else if(style==="athlete"){
-            // Aggressive sports patch: angular silhouette, orange race-stripe outline, condensed/italic hierarchy.
-            ctx.shadowColor="rgba(255,113,56,.28)";ctx.shadowBlur=24;
-            ctx.beginPath();ctx.moveTo(54,24);ctx.lineTo(1026,24);ctx.lineTo(1062,76);ctx.lineTo(1026,496);ctx.lineTo(54,496);ctx.lineTo(18,444);ctx.lineTo(18,76);ctx.closePath();
-            ctx.fillStyle="rgba(7,13,21,.97)";ctx.fill();ctx.strokeStyle=orange;ctx.lineWidth=7;ctx.stroke();ctx.shadowBlur=0;
-            ctx.fillStyle=orange;ctx.beginPath();ctx.moveTo(18,76);ctx.lineTo(150,76);ctx.lineTo(94,94);ctx.lineTo(18,94);ctx.closePath();ctx.fill();
-            ctx.fillStyle=white;let size=fit(title,790,78,900);ctx.font="italic 900 "+size+"px system-ui";ctx.fillText(title,74,150);
-            ctx.fillStyle=orange;ctx.font="900 20px system-ui";ctx.letterSpacing="4px";ctx.fillText("TRAINING COMPLETE",78,190);ctx.letterSpacing="0px";
-            ctx.fillStyle=muted;ctx.font="600 24px system-ui";ctx.fillText(data.date||"",790,190);
-            ctx.strokeStyle="rgba(255,113,56,.7)";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(74,218);ctx.lineTo(1006,218);ctx.stroke();
+            // Rounded training badge: softer silhouette, orange outline and a simple dumbbell emblem.
+            ctx.shadowColor="rgba(255,113,56,.22)";ctx.shadowBlur=22;
+            rounded(18,24,1044,472,48,"rgba(7,13,21,.97)",orange,6);
+            ctx.shadowBlur=0;
+            // Dumbbell icon inside a circular orange badge.
+            ctx.fillStyle="rgba(255,113,56,.14)";
+            ctx.beginPath();ctx.arc(104,112,48,0,Math.PI*2);ctx.fill();
+            ctx.strokeStyle=orange;ctx.lineWidth=4;ctx.beginPath();ctx.arc(104,112,48,0,Math.PI*2);ctx.stroke();
+            ctx.strokeStyle=orange;ctx.lineWidth=9;ctx.lineCap="round";
+            ctx.beginPath();ctx.moveTo(78,112);ctx.lineTo(130,112);ctx.stroke();
+            rounded(72,96,10,32,4,orange,null);rounded(86,88,9,48,4,orange,null);
+            rounded(113,88,9,48,4,orange,null);rounded(127,96,10,32,4,orange,null);
+            ctx.fillStyle=white;let size=fit(title,790,72,900);ctx.font="italic 900 "+size+"px system-ui";ctx.fillText(title,174,145);
+            ctx.fillStyle=orange;ctx.font="900 19px system-ui";ctx.letterSpacing="3px";ctx.fillText("TRAINING COMPLETE",178,190);ctx.letterSpacing="0px";
+            ctx.fillStyle=muted;ctx.font="600 23px system-ui";ctx.textAlign="right";ctx.fillText(data.date||"",1000,190);ctx.textAlign="left";
+            ctx.strokeStyle="rgba(255,113,56,.55)";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(74,226);ctx.lineTo(1006,226);ctx.stroke();
             const shown=metrics.slice(0,3), cell=920/Math.max(1,shown.length);
             shown.forEach((m,i)=>{
               const x=74+i*cell;
-              if(i){ctx.strokeStyle="rgba(255,113,56,.48)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-18,252);ctx.lineTo(x-18,425);ctx.stroke();}
-              ctx.fillStyle=orange;ctx.font="800 19px system-ui";ctx.fillText(m.label,x,286);
-              size=fit(m.value,cell-40,58,900);ctx.fillStyle=white;ctx.font="italic 900 "+size+"px system-ui";ctx.fillText(m.value,x,366);
+              if(i){ctx.strokeStyle="rgba(255,113,56,.38)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-18,258);ctx.lineTo(x-18,410);ctx.stroke();}
+              ctx.fillStyle=orange;ctx.font="800 18px system-ui";ctx.fillText(m.label,x,292);
+              size=fit(m.value,cell-40,56,900);ctx.fillStyle=white;ctx.font="italic 900 "+size+"px system-ui";ctx.fillText(m.value,x,366);
             });
-            ctx.fillStyle=muted;ctx.font="800 17px system-ui";ctx.letterSpacing="3px";ctx.fillText("COACHLINK  /  WORKOUT RECAP",76,456);ctx.letterSpacing="0px";
+            ctx.fillStyle=muted;ctx.font="800 16px system-ui";ctx.letterSpacing="3px";ctx.fillText("COACHLINK  /  WORKOUT RECAP",76,458);ctx.letterSpacing="0px";
           }else{
             // Social: retain the approved editorial card, now using up to six real metrics.
             rounded(18,24,1044,472,42,"rgba(12,24,40,.96)",null);
