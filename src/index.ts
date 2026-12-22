@@ -309,37 +309,67 @@ async function openSession(secret,value){
 
 // ---------- Hevy client ----------
 const HEVY_READ_CACHE = new Map();
-const HEVY_CACHE_TTL_MS = 5 * 60 * 1000;
-async function hevyRequest(url,{method="GET",headers={},body=null}={}){
-  const cacheable=method==="GET" && /\/v1\/exercise_templates(?:\?|\/|$)/.test(url);
+const HEVY_READ_IN_FLIGHT = new Map();
+function workoutCacheTtl(){
+  const timeZone="America/Sao_Paulo", now=new Date();
+  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now).filter(p=>p.type!=="literal").map(p=>[p.type,Number(p.value)]));
+  const nextMidnightUtc=Date.UTC(parts.year,parts.month-1,parts.day+1,0,0,0);
+  const probe=new Date(nextMidnightUtc);
+  const zoned=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(probe).filter(p=>p.type!=="literal").map(p=>[p.type,Number(p.value)]));
+  const representedUtc=Date.UTC(zoned.year,zoned.month-1,zoned.day,zoned.hour,zoned.minute,zoned.second);
+  return Math.max(1000,nextMidnightUtc-(representedUtc-probe.getTime())-Date.now());
+}
+async function invalidateExerciseTemplateCache(accessToken){
+  const digest=await crypto.subtle.digest("SHA-256",enc.encode(`Bearer ${accessToken||""}`));
+  const tokenKey=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const prefix=tokenKey+":";
+  for(const key of HEVY_READ_CACHE.keys()) if(key.startsWith(prefix)&&key.includes("/v1/exercise_templates")) HEVY_READ_CACHE.delete(key);
+}
+export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
+  const workoutRead=method==="GET" && url.includes("/v1/workouts");
+  const templateRead=method==="GET" && url.includes("/v1/exercise_templates");
+  const eligibleForCache=workoutRead||templateRead;
+  const cacheable=eligibleForCache && headers["X-CoachLink-Refresh"]!=="1";
   let cacheKey=null;
-  if(cacheable){
+  if(eligibleForCache){
     const digest=await crypto.subtle.digest("SHA-256",enc.encode(headers.Authorization||""));
     const tokenKey=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
     cacheKey=tokenKey+":"+url;
-    const cached=HEVY_READ_CACHE.get(cacheKey);
-    if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
-    if(cached) HEVY_READ_CACHE.delete(cacheKey);
+    if(cacheable){
+      const cached=HEVY_READ_CACHE.get(cacheKey);
+      if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
+      if(cached) HEVY_READ_CACHE.delete(cacheKey);
+      const pending=HEVY_READ_IN_FLIGHT.get(cacheKey);
+      if(pending) return pending;
+    }
   }
-  let resp;
-  for(let attempt=0;attempt<2;attempt++){
-    resp=await fetch(url,{method,headers,body});
-    if(resp.status!==429 || method!=="GET" || attempt===1) break;
-    const raw=resp.headers.get("Retry-After");
-    let delay=raw==null?500:(/^\d+(?:\.\d+)?$/.test(raw)?Number(raw)*1000:Math.max(0,Date.parse(raw)-Date.now()));
-    if(!Number.isFinite(delay)||delay<0) delay=500;
-    if(delay>2000) break;
-    await new Promise(resolve=>setTimeout(resolve,delay));
-  }
-  const text=await resp.text();
-  let json={}; try{ json=text?JSON.parse(text):{}; }catch{ /* non-JSON */ }
-  if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; err.retryAfter=resp.headers.get("Retry-After"); throw err; }
-  if(text&&!Object.keys(json).length) json={_raw:text.trim()};
-  if(cacheKey){
-    HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+HEVY_CACHE_TTL_MS});
-    while(HEVY_READ_CACHE.size>120) HEVY_READ_CACHE.delete(HEVY_READ_CACHE.keys().next().value);
-  }
-  return json;
+  const outboundHeaders={...headers};
+  delete outboundHeaders["X-CoachLink-Refresh"];
+  delete outboundHeaders["x-coachlink-refresh"];
+  const requestPromise=(async()=>{
+    let resp;
+    for(let attempt=0;attempt<2;attempt++){
+      resp=await fetch(url,{method,headers:outboundHeaders,body});
+      if(resp.status!==429 || method!=="GET" || attempt===1) break;
+      const raw=resp.headers.get("Retry-After");
+      let delay=raw==null?500:(/^\d+(?:\.\d+)?$/.test(raw)?Number(raw)*1000:Math.max(0,Date.parse(raw)-Date.now()));
+      if(!Number.isFinite(delay)||delay<0) delay=500;
+      if(delay>2000) break;
+      await new Promise(resolve=>setTimeout(resolve,delay));
+    }
+    const text=await resp.text();
+    let json={}; try{ json=text?JSON.parse(text):{}; }catch{ /* non-JSON */ }
+    if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; err.retryAfter=resp.headers.get("Retry-After"); throw err; }
+    if(text&&!Object.keys(json).length) json={_raw:text.trim()};
+    if(cacheKey){
+      HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+workoutCacheTtl()});
+      while(HEVY_READ_CACHE.size>120) HEVY_READ_CACHE.delete(HEVY_READ_CACHE.keys().next().value);
+    }
+    return json;
+  })();
+  if(cacheable) HEVY_READ_IN_FLIGHT.set(cacheKey,requestPromise);
+  try{return await requestPromise;}
+  finally{if(cacheable&&HEVY_READ_IN_FLIGHT.get(cacheKey)===requestPromise) HEVY_READ_IN_FLIGHT.delete(cacheKey);}
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
 async function tokenRequest(c,params){
@@ -437,12 +467,33 @@ async function createCustomExercise(c,tokens,title){
   const result=await hevyRequest(`${c.apiBase}/v1/exercise_templates`,{method:"POST",
     headers:{Authorization:`Bearer ${tokens.access_token}`,"Content-Type":"application/json"},
     body:JSON.stringify({exercise:{title,...guessExerciseMeta(title)}})});
+  await invalidateExerciseTemplateCache(tokens.access_token);
   const id=result.id||result._raw||result.exercise_template_id;
   if(!id) throw new Error("Hevy did not return the new exercise id");
   return String(id).replace(/^"|"$/g,"");
 }
 
 // ---------- HTTP ----------
+async function readBodyLimited(request, maxBytes){
+  const declared=Number(request.headers.get("Content-Length"));
+  if(Number.isFinite(declared)&&declared>maxBytes) return null;
+  if(!request.body) return new Uint8Array();
+  const reader=request.body.getReader(), chunks=[];
+  let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done) break;
+      total+=value.byteLength;
+      if(total>maxBytes){ await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  }finally{ reader.releaseLock(); }
+  const body=new Uint8Array(total); let offset=0;
+  for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.byteLength;}
+  return body;
+}
+
 const CSS=`:root{color-scheme:dark;--bg:#090d12;--surface:#111821;--surface-2:#151f2b;--surface-3:#1b2837;--line:#263445;--text:#f4f7fb;--muted:#9aa9ba;--subtle:#718195;--accent:#4c91ff;--accent-strong:#2878f0;--accent-soft:rgba(76,145,255,.12);--success:#43c98b;--warning:#f2bd62;--danger:#f07878;--radius:18px;--shadow:0 18px 50px rgba(0,0,0,.22)}
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
@@ -597,7 +648,16 @@ export default {
     session.csrf??=b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
     const csrfField=`<input type='hidden' name='csrf' value='${session.csrf}'>`;
     const respond=async(body,status=200,ctype="text/html; charset=utf-8",extra={})=>{
-      const headers={"Content-Type":ctype,...extra};
+      const headers={
+        "Content-Type":ctype,
+        "X-Content-Type-Options":"nosniff",
+        "Referrer-Policy":"strict-origin-when-cross-origin",
+        "X-Frame-Options":"DENY",
+        "Permissions-Policy":"camera=(), microphone=(), geolocation=()",
+        "Cross-Origin-Opener-Policy":"same-origin",
+        "Content-Security-Policy":"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'",
+        ...extra
+      };
       if(c.sessionSecret) headers["Set-Cookie"]=
         `cl_sid=${await sealSession(c.sessionSecret,session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
       return new Response(body,{status,headers});
@@ -646,7 +706,9 @@ export default {
       }
 
       if(url.pathname==="/hevy-webhook"&&request.method==="POST"){
-        const raw=await request.text();
+        const rawBytes=await readBodyLimited(request,64*1024);
+        if(rawBytes===null) return json({ok:false,error:"payload_too_large"},413);
+        const raw=dec.decode(rawBytes);
         if(!c.clientSecret) return json({ok:false,error:"webhook_not_configured"},503);
         const signature=request.headers.get("Hevy-Signature")||"";
         const received=signature.replace(/^sha256=/,"").toLowerCase();
@@ -667,12 +729,12 @@ export default {
       if(url.pathname==="/sticker"&&request.method==="GET"){
         if(!session.tokens){ session.afterAuth="/sticker"; return redirect("/auth/login"); }
         session.tokens=await ensureFresh(c,session.tokens);
-        const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=1&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+        const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=1&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
         const workouts=(result.workouts||[]).slice().sort((a,b)=>(Date.parse(b.start_time)||0)-(Date.parse(a.start_time)||0));
         let workout=workouts[0]||null;
         if(workout && (!Array.isArray(workout.exercises)||!workout.exercises.length) && workout.id){
           try{
-            const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+            const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
             workout=detail.workout||detail||workout;
           }catch{/* list response remains usable when detail endpoint is unavailable */}
         }
@@ -685,7 +747,7 @@ export default {
         session.tokens=await ensureFresh(c,session.tokens);
         const cutoff=Date.now()-2*days*86400000, workouts=[]; let pageNo=1, pageCount=1;
         while(pageNo<=pageCount && pageNo<=30){
-          const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`}});
+          const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
           const batch=result.workouts||[]; workouts.push(...batch); pageCount=Number(result.page_count)||pageNo;
           if(batch.length && Math.min(...batch.map(w=>Date.parse(w.start_time)||0))<cutoff) break;
           pageNo++;
@@ -709,7 +771,10 @@ export default {
           <label for='workout-file'>${esc(t(lang,"file_label"))}</label><input id='workout-file' type='file' name='file' accept='.csv,.tsv,.txt'><div class="action-row"><button>${esc(t(lang,"preview_btn"))} →</button><a class="text-link" href='/report'>${esc(t(lang,"view_report"))} ↗</a></div></form><div class="divider"></div><p class="small">${esc(t(lang,"no_ai_note"))}</p>`));      }
 
       if(url.pathname==="/preview"&&request.method==="POST"){
-        const form=await request.formData();
+        const bodyBytes=await readBodyLimited(request,2097152+65536);
+        if(bodyBytes===null) return respond(page(lang,`<p class='warn'>${esc(t(lang,"file_too_large"))}</p>`),413);
+        const boundedRequest=new Request(request.url,{method:request.method,headers:request.headers,body:bodyBytes});
+        const form=await boundedRequest.formData();
         if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p><p><a href='/'>${esc(t(lang,"back"))}</a></p>`),403);
         let sourceText=String(form.get("text")||"").trim();
         const upload=form.get("file");
