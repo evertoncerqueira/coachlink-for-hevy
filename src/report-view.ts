@@ -114,7 +114,7 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
         ctx.fillStyle="#8dbaff"; ctx.font="700 28px system-ui"; ctx.letterSpacing="5px";
         ctx.fillText("COACHLINK FOR HEVY",76,112);
         ctx.fillStyle="#f4f7fb"; ctx.font="800 68px system-ui"; ctx.letterSpacing="-2px";
-        ctx.fillText(storyData.pt?"MINHA SEMANA DE TREINO":"MY TRAINING WEEK",76,250);
+        ctx.fillText(storyData.days===7?(storyData.pt?"MINHA SEMANA DE TREINO":"MY TRAINING WEEK"):(storyData.pt?"MEU TREINO NOS ÚLTIMOS "+storyData.days+" DIAS":"MY TRAINING IN THE LAST "+storyData.days+" DAYS"),76,250);
         ctx.fillStyle="#9fb2c7"; ctx.font="600 30px system-ui"; ctx.letterSpacing="3px";
         ctx.fillText((storyData.pt?"ÚLTIMOS ":"LAST ")+storyData.days+(storyData.pt?" DIAS":" DAYS"),80,312);
         const cards=[
@@ -153,7 +153,7 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
         }
         ctx.beginPath();ctx.roundRect(76,1140,928,310,30);ctx.fillStyle="#1a3045";ctx.fill();
         ctx.fillStyle="#8dbaff";ctx.font="700 24px system-ui";ctx.letterSpacing="4px";
-        ctx.fillText(storyData.pt?"DESTAQUE DA SEMANA":"WEEKLY HIGHLIGHT",116,1210);
+        ctx.fillText(storyData.days===7?(storyData.pt?"DESTAQUE DA SEMANA":"WEEKLY HIGHLIGHT"):(storyData.pt?"DESTAQUE DO PERÍODO":"PERIOD HIGHLIGHT"),116,1210);
         if(storyData.highlight){
           ctx.fillStyle="#f4f7fb";ctx.font="800 42px system-ui";ctx.letterSpacing="-1px";
           const name=storyData.highlight.name.length>28?storyData.highlight.name.slice(0,27)+"…":storyData.highlight.name;
