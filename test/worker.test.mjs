@@ -326,3 +326,25 @@ test("workout GET responses are cached until local-day expiry and explicit refre
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("simultaneous identical Hevy reads share one in-flight request", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    return new Response(JSON.stringify({ workouts: [{ id: "coalesced" }] }), { status: 200 });
+  };
+  try {
+    const url = "https://hevy.example/v1/workouts?page=coalesce";
+    const headers = { Authorization: "Bearer coalesce-token" };
+    const [a, b, c] = await Promise.all([
+      hevyRequest(url, { headers }), hevyRequest(url, { headers }), hevyRequest(url, { headers })
+    ]);
+    assert.equal(calls, 1);
+    assert.equal(a.workouts[0].id, "coalesced");
+    assert.equal(b.workouts[0].id, "coalesced");
+    assert.equal(c.workouts[0].id, "coalesced");
+  } finally { globalThis.fetch = originalFetch; }
+});
