@@ -12,17 +12,13 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
     reps += Number(set.reps) > 0 ? Number(set.reps) : 0;
     volume += (Number(set.weight_kg) || 0) * (Number(set.reps) || 0);
   }
-  const calories = Number(workout.calories ?? workout.calories_kcal ?? workout.energy_kcal);
-  const heartRate = Number(workout.average_heart_rate_bpm ?? workout.avg_heart_rate_bpm ?? workout.average_heart_rate);
-  // Put the most relatable training signals first; volume and sensor data stay secondary.
+  // Only show metrics directly supported by the workout's logged sets and timestamps.
   const metrics = [
     { key:"duration", label:pt?"DURAÇÃO":"DURATION", value:durationMinutes ? (durationMinutes >= 60 ? Math.floor(durationMinutes/60)+"h "+String(durationMinutes%60).padStart(2,"0")+"min" : durationMinutes+" min") : null },
     { key:"exercises", label:pt?"EXERCÍCIOS":"EXERCISES", value:exercises.length > 0 ? String(exercises.length) : null },
     { key:"sets", label:pt?"SÉRIES":"SETS", value:sets > 0 ? String(sets) : null },
     { key:"reps", label:pt?"REPETIÇÕES":"REPS", value:reps > 0 ? reps.toLocaleString(pt?"pt-BR":"en-US") : null },
-    { key:"volume", label:pt?"VOLUME":"VOLUME", value:volume > 0 ? Math.round(volume).toLocaleString(pt?"pt-BR":"en-US")+" kg" : null },
-    { key:"heartRate", label:pt?"FC MÉDIA":"AVG. HEART RATE", value:Number.isFinite(heartRate) && heartRate > 0 ? Math.round(heartRate)+" bpm" : null },
-    { key:"calories", label:pt?"CALORIAS":"CALORIES", value:Number.isFinite(calories) && calories > 0 ? Math.round(calories)+" kcal" : null }
+    { key:"volume", label:pt?"VOLUME":"VOLUME", value:volume > 0 ? Math.round(volume).toLocaleString(pt?"pt-BR":"en-US")+" kg" : null }
   ].filter(item => item.value);
   const data = JSON.stringify({ title:String(workout.title || (pt?"Treino":"Workout")), date, metrics, pt }).replace(/</g,"\\u003c");
   const labels = pt
