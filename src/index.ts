@@ -326,7 +326,7 @@ async function hevyRequest(url,{method="GET",headers={},body=null}={}){
     resp=await fetch(url,{method,headers,body});
     if(resp.status!==429 || method!=="GET" || attempt===1) break;
     const raw=resp.headers.get("Retry-After");
-    let delay=raw==null?500:(/^\\d+(?:\\.\\d+)?$/.test(raw)?Number(raw)*1000:Math.max(0,Date.parse(raw)-Date.now()));
+    let delay=raw==null?500:(/^\d+(?:\.\d+)?$/.test(raw)?Number(raw)*1000:Math.max(0,Date.parse(raw)-Date.now()));
     if(!Number.isFinite(delay)||delay<0) delay=500;
     if(delay>2000) break;
     await new Promise(resolve=>setTimeout(resolve,delay));
