@@ -310,7 +310,11 @@ async function openSession(secret,value){
 // ---------- Hevy client ----------
 const HEVY_READ_CACHE = new Map();
 const HEVY_CACHE_TTL_MS = 5 * 60 * 1000;
-const HEVY_WORKOUT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+function workoutCacheTtl(){
+  const local=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Sao_Paulo'}));
+  local.setHours(24,0,0,0);
+  return Math.max(1000,local.getTime()-Date.now());
+}
 async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   const workoutRead=method==="GET" && url.includes("/v1/workouts");
   const templateRead=method==="GET" && url.includes("/v1/exercise_templates");
@@ -339,7 +343,7 @@ async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; err.retryAfter=resp.headers.get("Retry-After"); throw err; }
   if(text&&!Object.keys(json).length) json={_raw:text.trim()};
   if(cacheKey){
-    HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+(workoutRead?HEVY_WORKOUT_CACHE_TTL_MS:HEVY_CACHE_TTL_MS)});
+    HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+(workoutRead?workoutCacheTtl():HEVY_CACHE_TTL_MS)});
     while(HEVY_READ_CACHE.size>120) HEVY_READ_CACHE.delete(HEVY_READ_CACHE.keys().next().value);
   }
   return json;
