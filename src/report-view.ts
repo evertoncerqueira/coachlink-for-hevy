@@ -19,6 +19,13 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
   const copyLabel = esc(pt ? "Copiar resumo para WhatsApp" : "Copy WhatsApp summary");
   const copiedLabel = esc(pt ? "Copiado!" : "Copied!");
   const copyFail = esc(pt ? "Selecione e copie o texto manualmente" : "Select and copy the text manually");
+  const storyData = JSON.stringify({
+    pt, days, sessions:s.sessions, sets:s.sets, volume:n(s.volume), duration,
+    volumeDelta, highlight: report.highlights?.[0] ? {
+      name:report.highlights[0].name, before:report.highlights[0].priorSetLabel,
+      after:report.highlights[0].currentSetLabel
+    } : null
+  }).replace(/</g, "\\u003c");
   return `
     <section class="hero"><span class="eyebrow">${esc(t(lang, "report_eyebrow"))}</span><h2>${esc(t(lang, "report_title"))}</h2><p>${esc(t(lang, "report_intro"))}</p></section>
     <div class="section-head"><h3>${esc(t(lang, "period"))}</h3><span class="section-note">${esc(t(lang, "hevy_history"))}</span></div>
@@ -29,15 +36,25 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
       <div class="report-stat"><span>${pt ? "Tempo total" : "Total time"}</span><strong>${duration}</strong><small>${s.averageDurationMinutes ? `${s.averageDurationMinutes} min ${pt ? "por treino" : "per workout"}` : "—"}</small></div>
       <div class="report-stat"><span>${pt ? "Volume estimado" : "Estimated volume"}</span><strong>${n(s.volume)} <em>kg</em></strong><small>${esc(volumeDelta)}</small></div>
     </div>
+    <section class="share-panel"><div><span class="eyebrow">${pt ? "PRONTO PARA COMPARTILHAR" : "READY TO SHARE"}</span><h3>${pt ? "Resumo para o treinador" : "Coach-ready summary"}</h3><p class="small">${pt ? "Texto compacto, organizado para copiar e enviar pelo WhatsApp." : "A compact, readable summary to copy and send via WhatsApp."}</p></div>
+      <textarea id="report-text" rows="12" readonly aria-label="${pt ? "Resumo do relatório" : "Report summary"}">${esc(report.text)}</textarea>
+      <div class="action-row"><button type="button" id="copy-report" data-copied="${copiedLabel}" data-failed="${copyFail}">${copyLabel}</button><a class="btn secondary" href="/">${esc(t(lang, "home"))}</a></div>
+    </section>
+    <section class="share-panel story-panel" style="margin-top:18px">
+      <div><span class="eyebrow">${pt ? "SEU TREINO EM UMA IMAGEM" : "YOUR TRAINING IN ONE IMAGE"}</span><h3>${pt ? "Compartilhe sua evolução" : "Share your progress"}</h3><p class="small">${pt ? "Gere um card vertical com os números do período, pronto para baixar ou compartilhar nos Stories." : "Create a vertical card with your training stats, ready to download or share to Stories."}</p></div>
+      <button type="button" id="generate-story" style="margin-top:12px">${pt ? "✦ Gerar imagem para Stories" : "✦ Generate Stories image"}</button>
+      <div id="story-result" hidden style="margin-top:16px">
+        <img id="story-preview" alt="${pt ? "Prévia do card de treino para Stories" : "Preview of training Stories card"}" style="display:block;width:min(100%,360px);height:auto;margin:0 auto 14px;border-radius:14px;border:1px solid var(--line)">
+        <div class="action-row"><button type="button" id="download-story">${pt ? "Baixar imagem" : "Download image"}</button><button type="button" id="share-story" class="secondary">${pt ? "Compartilhar" : "Share"}</button></div>
+        <p class="small" id="story-status" aria-live="polite"></p>
+      </div>
+    </section>
     <section class="report-section"><div class="section-head"><h3>${pt ? "Evolução dos exercícios" : "Exercise progress"}</h3><span class="section-note">${pt ? "Última exposição × anterior" : "Latest exposure × previous"}</span></div>
       <p class="small">${pt ? "Comparação da melhor série registrada em cada exposição. Equipamentos e exercícios diferentes não são comparados entre si." : "Comparison of the best logged set in each exposure. Different exercises and equipment are never compared."}</p>
       <div class="exercise-list">${exerciseCards}</div>
     </section>
     <section class="report-section"><div class="section-head"><h3>${pt ? "Treinos realizados" : "Completed workouts"}</h3><span class="section-note">${report.workouts.length}</span></div><div class="workout-list">${workoutRows || `<p class="empty-state">${pt ? "Nenhum treino neste período." : "No workouts in this period."}</p>`}</div></section>
-    <section class="share-panel"><div><span class="eyebrow">${pt ? "PRONTO PARA COMPARTILHAR" : "READY TO SHARE"}</span><h3>${pt ? "Resumo para o treinador" : "Coach-ready summary"}</h3><p class="small">${pt ? "Texto compacto, organizado para copiar e enviar pelo WhatsApp." : "A compact, readable summary to copy and send via WhatsApp."}</p></div>
-      <textarea id="report-text" rows="12" readonly aria-label="${pt ? "Resumo do relatório" : "Report summary"}">${esc(report.text)}</textarea>
-      <div class="action-row"><button type="button" id="copy-report" data-copied="${copiedLabel}" data-failed="${copyFail}">${copyLabel}</button><a class="btn secondary" href="/">${esc(t(lang, "home"))}</a></div>
-    </section>
+    <script id="story-data" type="application/json">${storyData}</script>
     <script>
       document.getElementById("copy-report")?.addEventListener("click", async function () {
         const field = document.getElementById("report-text");
@@ -46,6 +63,99 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
           else { field.focus(); field.select(); if (!document.execCommand("copy")) throw new Error("copy failed"); }
           this.textContent = this.dataset.copied;
         } catch (_) { field.focus(); field.select(); this.textContent = this.dataset.failed; }
+      });
+
+      const storyData = JSON.parse(document.getElementById("story-data").textContent);
+      const generateStory = document.getElementById("generate-story");
+      const storyResult = document.getElementById("story-result");
+      const storyPreview = document.getElementById("story-preview");
+      const storyStatus = document.getElementById("story-status");
+      let storyBlob = null;
+      const drawStory = async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1080; canvas.height = 1920;
+        const ctx = canvas.getContext("2d");
+        const bg = ctx.createLinearGradient(0,0,1080,1920);
+        bg.addColorStop(0,"#101d2b"); bg.addColorStop(1,"#07111c");
+        ctx.fillStyle = bg; ctx.fillRect(0,0,1080,1920);
+        ctx.strokeStyle = "rgba(117,166,220,.12)"; ctx.lineWidth = 2;
+        for(let i=0;i<8;i++){ctx.beginPath();ctx.arc(930,170,120+i*52,0,Math.PI*2);ctx.stroke();}
+        ctx.fillStyle="#8dbaff"; ctx.font="700 28px system-ui"; ctx.letterSpacing="5px";
+        ctx.fillText("COACHLINK FOR HEVY",76,112);
+        ctx.fillStyle="#f4f7fb"; ctx.font="800 68px system-ui"; ctx.letterSpacing="-2px";
+        ctx.fillText(storyData.pt?"MINHA SEMANA DE TREINO":"MY TRAINING WEEK",76,250);
+        ctx.fillStyle="#9fb2c7"; ctx.font="600 30px system-ui"; ctx.letterSpacing="3px";
+        ctx.fillText((storyData.pt?"ÚLTIMOS ":"LAST ")+storyData.days+(storyData.pt?" DIAS":" DAYS"),80,312);
+        const cards=[
+          {label:storyData.pt?"TREINOS":"WORKOUTS",value:String(storyData.sessions),sub:storyData.pt?"sessões concluídas":"sessions completed"},
+          {label:storyData.pt?"SÉRIES":"SETS",value:String(storyData.sets),sub:storyData.pt?"séries válidas":"valid sets"},
+          {label:storyData.pt?"TEMPO TOTAL":"TOTAL TIME",value:storyData.duration,sub:storyData.pt?"tempo em atividade":"time training"},
+          {label:storyData.pt?"VOLUME ESTIMADO":"ESTIMATED VOLUME",value:storyData.volume+" kg",sub:storyData.volumeDelta}
+        ];
+        cards.forEach((card,i)=>{
+          const x=76+(i%2)*480, y=410+Math.floor(i/2)*288;
+          ctx.beginPath();ctx.roundRect(x,y,448,260,28);
+          ctx.fillStyle="#142538";ctx.fill();ctx.strokeStyle="rgba(141,186,255,.2)";ctx.lineWidth=2;ctx.stroke();
+          ctx.fillStyle="#9fb2c7";ctx.font="700 23px system-ui";ctx.letterSpacing="3px";ctx.fillText(card.label,x+30,y+52);
+          ctx.fillStyle="#f4f7fb";ctx.font="800 66px system-ui";ctx.letterSpacing="-2px";
+          if(ctx.measureText(card.value).width>388)ctx.font="800 48px system-ui";
+          ctx.fillText(card.value,x+30,y+145);
+          ctx.fillStyle="#8dbaff";ctx.font="500 22px system-ui";ctx.letterSpacing="0px";
+          ctx.fillText(card.sub.slice(0,36),x+30,y+202);
+        });
+        ctx.beginPath();ctx.roundRect(76,1010,928,390,30);ctx.fillStyle="#1a3045";ctx.fill();
+        ctx.fillStyle="#8dbaff";ctx.font="700 24px system-ui";ctx.letterSpacing="4px";
+        ctx.fillText(storyData.pt?"DESTAQUE DA SEMANA":"WEEKLY HIGHLIGHT",116,1080);
+        if(storyData.highlight){
+          ctx.fillStyle="#f4f7fb";ctx.font="800 42px system-ui";ctx.letterSpacing="-1px";
+          const name=storyData.highlight.name.length>28?storyData.highlight.name.slice(0,27)+"…":storyData.highlight.name;
+          ctx.fillText(name,116,1170);
+          ctx.fillStyle="#9fb2c7";ctx.font="500 27px system-ui";ctx.letterSpacing="0px";
+          ctx.fillText(storyData.highlight.before+"   →",116,1250);
+          ctx.fillStyle="#73dfb0";ctx.font="800 36px system-ui";
+          ctx.fillText(storyData.highlight.after,116,1320);
+        }else{
+          ctx.fillStyle="#f4f7fb";ctx.font="700 38px system-ui";ctx.letterSpacing="0px";
+          ctx.fillText(storyData.pt?"Consistência também é evolução.":"Consistency is progress, too.",116,1205);
+          ctx.fillStyle="#9fb2c7";ctx.font="500 26px system-ui";
+          ctx.fillText(storyData.pt?"Cada treino conta. Continue!":"Every workout counts. Keep going!",116,1280);
+        }
+        ctx.fillStyle="#71869d";ctx.font="500 22px system-ui";ctx.letterSpacing="1px";
+        ctx.fillText(storyData.pt?"DADOS REGISTRADOS NO HEVY":"LOGGED WITH HEVY",80,1810);
+        ctx.fillStyle="#8dbaff";ctx.font="700 26px system-ui";ctx.textAlign="right";
+        ctx.fillText("COACHLINK",1000,1810);ctx.textAlign="left";
+        return await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+      };
+      generateStory?.addEventListener("click",async()=>{
+        generateStory.disabled=true;
+        generateStory.textContent=storyData.pt?"Gerando imagem…":"Generating image…";
+        try{
+          storyBlob=await drawStory();
+          if(!storyBlob)throw new Error("Image export failed");
+          storyPreview.src=URL.createObjectURL(storyBlob);
+          storyResult.hidden=false;
+          generateStory.textContent=storyData.pt?"Gerar novamente":"Generate again";
+        }catch(_){
+          storyStatus.textContent=storyData.pt?"Não foi possível gerar a imagem neste dispositivo.":"Could not generate the image on this device.";
+          generateStory.textContent=storyData.pt?"Tentar novamente":"Try again";
+        }finally{generateStory.disabled=false;}
+      });
+      const downloadStory=()=>{
+        if(!storyBlob)return;
+        const url=URL.createObjectURL(storyBlob),a=document.createElement("a");
+        a.href=url;a.download="coachlink-treino-stories.png";a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1500);
+      };
+      document.getElementById("download-story")?.addEventListener("click",downloadStory);
+      document.getElementById("share-story")?.addEventListener("click",async()=>{
+        if(!storyBlob)return;
+        try{
+          const file=new File([storyBlob],"coachlink-treino-stories.png",{type:"image/png"});
+          if(navigator.canShare?.({files:[file]})&&navigator.share)await navigator.share({files:[file],title:"CoachLink training"});
+          else{downloadStory();storyStatus.textContent=storyData.pt?"Compartilhamento direto indisponível; imagem baixada.":"Direct sharing unavailable; image downloaded.";}
+        }catch(error){
+          if(error.name!=="AbortError"){downloadStory();storyStatus.textContent=storyData.pt?"Não foi possível compartilhar; imagem baixada.":"Could not share; image downloaded.";}
+        }
       });
     </script>`;
 }
