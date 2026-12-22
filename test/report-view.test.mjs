@@ -8,6 +8,7 @@ test("places the copyable coach summary before exercise progress", () => {
     text: "Resumo de teste",
     highlights: [{ name: "Supino", priorSetLabel: "60 kg × 8 reps", currentSetLabel: "62 kg × 8 reps" }],
     exercises: [],
+    insights: { topMuscle:{name:"Peito",sets:18}, topExercise:{name:"Supino reto",sessions:4}, topSplit:{name:"Treino A",sessions:3}, personalBest:{name:"Supino reto",weight:100,verifiedAllTime:true} },
     workouts: []
   };
   const html = renderWorkoutReportPage(report, 7, "pt", (_lang, key) => key, value => String(value));
