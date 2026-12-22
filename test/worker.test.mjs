@@ -288,6 +288,24 @@ test("concurrent expired sessions share one OAuth refresh per Worker isolate", a
   }
 });
 
+test("internal cache refresh header is never forwarded to Hevy", async () => {
+  const originalFetch = globalThis.fetch;
+  let receivedHeaders;
+  globalThis.fetch = async (_url, init) => {
+    receivedHeaders = new Headers(init.headers);
+    return new Response(JSON.stringify({ workouts: [] }), { status: 200 });
+  };
+  try {
+    await hevyRequest("https://hevy.example/v1/workouts?page=1", {
+      headers: { Authorization: "Bearer header-test", "X-CoachLink-Refresh": "1" }
+    });
+    assert.equal(receivedHeaders.get("Authorization"), "Bearer header-test");
+    assert.equal(receivedHeaders.has("X-CoachLink-Refresh"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("workout GET responses are cached until local-day expiry and explicit refresh bypasses cache", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
