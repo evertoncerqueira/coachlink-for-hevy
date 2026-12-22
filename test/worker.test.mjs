@@ -77,6 +77,28 @@ test("preview -> approve dry-run in mock mode", async () => {
   assert.match(await approve.text(), /Dry-run/);
 });
 
+test("PWA manifest exposes localized install metadata and the branded icon", async () => {
+  const manifestResponse = await req("/manifest.webmanifest");
+  assert.equal(manifestResponse.status, 200);
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.name, "CoachLink for Hevy");
+  assert.equal(manifest.short_name, "CoachLink");
+  assert.match(manifest.description, /Bring your coach’s workouts into Hevy/);
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.icons[0].src, "/icon.svg");
+
+  const icon = await req("/icon.svg");
+  assert.equal(icon.headers.get("Content-Type"), "image/svg+xml; charset=utf-8");
+  assert.match(await icon.text(), /linearGradient/);
+
+  const switched = await req("/language?lang=pt");
+  const cookie = switched.headers.get("Set-Cookie").split(";")[0];
+  const ptResponse = await req("/manifest.webmanifest", { headers: { Cookie: cookie } });
+  const pt = await ptResponse.json();
+  assert.equal(pt.lang, "pt-BR");
+  assert.match(pt.description, /Conecte os treinos do seu coach ao Hevy/);
+});
+
 test("privacy policy is public in both languages and linked from the footer", async () => {
   const home = await req("/");
   const homeHtml = await home.text();
