@@ -580,6 +580,7 @@ export default {
       if(request.method==="HEAD"&&(url.pathname==="/"||url.pathname==="/healthz")) return respond(null,200,"text/plain");
       if(url.pathname==="/healthz"&&request.method==="GET")
         return json({ok:true,mock_mode:c.mockMode,oauth_ready:Boolean(c.clientId&&c.clientSecret)});
+      if(url.pathname==="/privacy"&&request.method==="GET") return respond(page(lang,renderPrivacyPage(lang,esc)));
       if(url.pathname==="/manifest.webmanifest"&&request.method==="GET") return respond(JSON.stringify({id:"/",name:"CoachLink for Hevy",short_name:"CoachLink",start_url:"/",scope:"/",display:"standalone",background_color:"#090d12",theme_color:"#090d12",icons:[{src:"/icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any maskable"}]}),200,"application/manifest+json; charset=utf-8");
       if(url.pathname==="/icon.svg"&&request.method==="GET") return respond("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='#090d12'/><rect x='48' y='48' width='416' height='416' rx='104' fill='#2168c4'/><text x='256' y='330' text-anchor='middle' font-size='260' font-family='Arial' font-weight='700' fill='white'>C</text></svg>",200,"image/svg+xml; charset=utf-8");
       if(url.pathname==="/sw.js"&&request.method==="GET") return respond("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));",200,"application/javascript; charset=utf-8",{"Cache-Control":"no-cache","Service-Worker-Allowed":"/"});
