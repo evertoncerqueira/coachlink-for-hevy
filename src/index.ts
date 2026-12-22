@@ -367,20 +367,18 @@ async function exerciseCatalog(c,tokens){
 }
 async function reportExerciseData(c,tokens,workouts){
   const ids=[...new Set((workouts||[]).flatMap(w=>(w.exercises||[]).map(e=>e.exercise_template_id).filter(Boolean).map(String)))];
-  const templates=[],historyMaxLoads={};
-  const maxFromHistory=value=>{let max=0;const visit=node=>{if(!node||typeof node!=="object")return;if(Array.isArray(node)){for(const item of node)visit(item);return;}if(node.type!=="warmup"&&node.weight_kg!=null)max=Math.max(max,Number(node.weight_kg)||0);for(const [key,child] of Object.entries(node)){if(key==="type"||key==="weight_kg")continue;if(child&&typeof child==="object")visit(child);}};visit(value);return max;};
+  const templates=[];
   for(let offset=0;offset<ids.length;offset+=4){
     const batch=ids.slice(offset,offset+4);
     const results=await Promise.all(batch.map(async id=>{
-      const [template,history]=await Promise.all([
-        hevyRequest(`${c.apiBase}/v1/exercise_templates/${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${tokens.access_token}`}}).catch(()=>null),
-        hevyRequest(`${c.apiBase}/v1/exercise_history/${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${tokens.access_token}`}}).catch(()=>null)
-      ]);
-      return {id,exerciseTemplate:template?.exercise_template||template?.exercise||template,historyMax:maxFromHistory(history)};
+      const template=await hevyRequest(`${c.apiBase}/v1/exercise_templates/${encodeURIComponent(id)}`,{
+        headers:{Authorization:`Bearer ${tokens.access_token}`}
+      });
+      return template?.exercise_template||template?.exercise||template;
     }));
-    for(const result of results){if(result.exerciseTemplate?.id!=null)templates.push(result.exerciseTemplate);if(result.historyMax>0)historyMaxLoads[result.id]=result.historyMax;}
+    for(const template of results) if(template?.id!=null) templates.push(template);
   }
-  return {templates,historyMaxLoads};
+  return {templates,historyMaxLoads:{}};
 }
 async function routineFolders(c,tokens){
   const folders=[]; let page=1;
