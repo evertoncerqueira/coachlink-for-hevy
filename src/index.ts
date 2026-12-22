@@ -563,7 +563,9 @@ export default {
         session.tokens=await tokenRequest(c,{grant_type:"authorization_code",
           code:q.get("code"),redirect_uri:c.redirectUri});
         delete session.oauth_state;
-        return redirect("/");
+        const next=session.afterAuth||"/";
+        delete session.afterAuth;
+        return redirect(next.startsWith("/")&&!next.startsWith("//")?next:"/");
       }
       if(url.pathname==="/auth/logout"&&request.method==="POST"){
         const form=await request.formData();
@@ -591,8 +593,8 @@ export default {
       }
 
       if(url.pathname==="/report"&&request.method==="GET"){
-        if(!session.tokens) return redirect("/auth/login");
         const days=[7,15,30].includes(Number(q.get("days"))) ? Number(q.get("days")) : 7;
+        if(!session.tokens){ session.afterAuth="/report?days="+days; return redirect("/auth/login"); }
         session.tokens=await ensureFresh(c,session.tokens);
         const cutoff=Date.now()-2*days*86400000, workouts=[]; let pageNo=1, pageCount=1;
         while(pageNo<=pageCount && pageNo<=30){
