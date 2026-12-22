@@ -1,4 +1,4 @@
-export function renderPrivacyPage(lang = "en", esc = value => String(value ?? "")) {
+export function renderPrivacyPage(lang = "en", esc = (value: unknown) => String(value ?? "")) {
   const pt = lang === "pt";
   const title = pt ? "Política de Privacidade" : "Privacy Policy";
   const updated = pt ? "Última atualização: 22 de dezembro de 2026" : "Last updated: December 22, 2026";
