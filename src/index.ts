@@ -328,9 +328,13 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
     if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
     if(cached) HEVY_READ_CACHE.delete(cacheKey);
   }
+  // The refresh flag is internal to CoachLink and must never be forwarded to Hevy.
+  const outboundHeaders={...headers};
+  delete outboundHeaders["X-CoachLink-Refresh"];
+  delete outboundHeaders["x-coachlink-refresh"];
   let resp;
   for(let attempt=0;attempt<2;attempt++){
-    resp=await fetch(url,{method,headers,body});
+    resp=await fetch(url,{method,headers:outboundHeaders,body});
     if(resp.status!==429 || method!=="GET" || attempt===1) break;
     const raw=resp.headers.get("Retry-After");
     let delay=raw==null?500:(/^\d+(?:\.\d+)?$/.test(raw)?Number(raw)*1000:Math.max(0,Date.parse(raw)-Date.now()));
