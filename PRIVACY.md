@@ -1,58 +1,66 @@
 # CoachLink for Hevy — Privacy Policy
 
-Last updated: December 19, 2026
+Last updated: December 22, 2026
 
-CoachLink for Hevy ("CoachLink", https://coachlink.evertonlima.net/) is an
-independent companion app built by Everton Cerqueira. It is not affiliated
-with or endorsed by Hevy. This policy explains what data CoachLink
-processes and how.
+CoachLink for Hevy (https://coachlink.evertonlima.net/) is an independent
+companion application built by Everton Cerqueira. It is not affiliated with,
+sponsored by, or endorsed by Hevy.
 
-## What CoachLink does
+## What the app does
 
-CoachLink converts a workout your coach sends you (plain text, CSV/TSV, or
-a weekly Markdown table) into a Hevy routine, after you review and approve
-a preview. It can also generate a copyable 7/15/30-day training report from
-your saved Hevy workouts, which you send to your coach yourself.
+CoachLink helps you turn a coach-prescribed workout (pasted text or a
+CSV/TSV/TXT file) into a Hevy routine after you review and approve the
+preview. It can also read your saved Hevy workouts to create a 7-, 15-, or
+30-day training report and generate a workout sticker/Stories card for you.
 
 ## Data processed
 
-- **Hevy OAuth tokens.** You connect through Hevy's OAuth flow; CoachLink
-  never asks for or sees your Hevy password. Access and refresh tokens are
-  stored only in an AES-GCM-encrypted cookie in your own browser (HttpOnly,
-  Secure, SameSite=Lax). There is no server-side database of user tokens or
-  accounts.
-- **Hevy data read via the API**, only while you use the app: your exercise
-  catalog view (official and custom exercise templates), routine folders,
-  and saved workouts (to build the training report you request).
-- **Workout text you paste or upload.** It is processed in memory to build
-  the preview and is not stored server-side after the request.
-- **Webhook events.** The webhook endpoint validates the HMAC signature of
-  Hevy's notifications and acknowledges receipt. It does not store or
-  process workout contents and does not trigger messages.
+- **OAuth tokens:** after you authorize Hevy, access and refresh tokens are
+  stored in an AES-GCM-encrypted browser session cookie with HttpOnly,
+  Secure, and SameSite=Lax attributes. CoachLink does not ask for your
+  Hevy password and does not maintain a server-side account/token database.
+- **Hevy API data:** exercise templates, routine folders, workout history,
+  and workout details are requested when you use the related features.
+- **Workout text and files:** pasted or uploaded workout content is processed
+  to build an import preview. The app does not intentionally persist this
+  content in a server-side database.
+- **Reports and stickers:** generated from workout records requested from
+  Hevy. The Stories/sticker image is rendered in your browser.
+- **Webhook notifications:** the endpoint validates Hevy's HMAC signature
+  and acknowledges notifications. It does not send messages to your coach.
 
-## Data written to your Hevy account
+## Changes to your Hevy account
 
-Only after your explicit approval of a preview: the routine you approved,
-and — if you chose them in that preview — a new routine folder or a custom
-exercise. Nothing is written without your approval.
+After you approve the import, CoachLink may create the routine and, if you
+selected those options, a routine folder or custom exercise. These writes
+are made through the Hevy API using the permissions you granted.
 
-## What CoachLink does not do
+## Sharing
 
-- No sale of personal data.
-- No use of your data to train AI models. Exercise matching is
-  deterministic; no LLM processes your training data.
-- No advertising trackers, no analytics profiles, no server-side user
-  database.
-- No automatic messages to your coach or anyone else.
+Reports are presented for you to copy and send to your coach. Stickers and
+Stories cards can be downloaded or shared using your device's native
+features. CoachLink does not automatically send workout data to coaches,
+social networks, or other recipients.
 
-## Retention and control
+## Storage, caching, and control
 
-Because tokens live only in your browser cookie, disconnecting in the app
-(or clearing cookies) removes CoachLink's access from that browser. You can
-also revoke the app's access in your Hevy account settings at any time.
-Data already written to your Hevy account (routines, folders, custom
-exercises you approved) remains in Hevy under Hevy's own terms.
+OAuth tokens are held in the encrypted browser cookie. API responses may be
+cached temporarily in Worker-instance memory to reduce repeat requests; this
+cache is short-lived and is not a durable user history. Submitted workout
+content is processed to provide the requested feature and is not intentionally
+stored in a server-side database.
+
+You can disconnect in CoachLink or revoke access in your Hevy account
+settings. Disconnecting removes the session tokens from that browser.
+Routines, folders, and exercises already created in Hevy remain in your Hevy
+account and are managed there.
+
+## AI, advertising, and analytics
+
+Exercise matching is deterministic and does not use a generative AI model to
+process workout data. CoachLink does not sell personal data or use
+behavioral advertising profiles.
 
 ## Contact
 
-Everton Cerqueira — evertonlcerqueira@gmail.com
+For questions about CoachLink, visit https://evertonlima.net/.
