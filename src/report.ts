@@ -211,7 +211,7 @@ export function buildWorkoutReport(workouts, days, now = new Date(), lang = "en"
   if (insights.topMuscle) lines.push(`• ${l.topMuscle}: ${insights.topMuscle.name} — ${insights.topMuscle.sets} ${l.setsUnit}`);
   if (insights.topExercise) lines.push(`• ${l.topExercise}: ${insights.topExercise.name} — ${insights.topExercise.sessions} ${l.sessionsUnit}`);
   if (insights.topSplit) lines.push(`• ${l.topSplit}: ${insights.topSplit.name} — ${insights.topSplit.sessions} ${l.sessionsUnit}`);
-  if (insights.personalBest) lines.push(`• ${l.personalBest}: ${insights.personalBest.name} — ${fmt(insights.personalBest.weight, locale)} kg${insights.personalBest.verifiedAllTime ? "" : (lang === "pt" ? " (no período)" : " (in period)")}`);
+  if (insights.personalBest) lines.push(`• ${insights.personalBest.verifiedAllTime ? (lang === "pt" ? "Recorde pessoal de carga" : "All-time load record") : l.personalBest}: ${insights.personalBest.name} — ${fmt(insights.personalBest.weight, locale)} kg${insights.personalBest.verifiedAllTime ? "" : (lang === "pt" ? " (no período)" : " (in period)")}`);
   if (!highlights.length) lines.push(`• ${l.noneHighlights}`);
   for (const item of highlights) {
     const change = item.comparison.change == null ? "" : ` (${item.comparison.change >= 0 ? "+" : ""}${fmt(item.comparison.change, locale)}%)`;
