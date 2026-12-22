@@ -39,7 +39,7 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
   return `
     <section class="hero"><span class="eyebrow">${esc(t(lang, "report_eyebrow"))}</span><h2>${esc(t(lang, "report_title"))}</h2><p>${esc(t(lang, "report_intro"))}</p></section>
     <div class="section-head"><h3>${esc(t(lang, "period"))}</h3><span class="section-note">${esc(t(lang, "hevy_history"))}</span></div>
-    <div class="periods"><a class="${days === 7 ? "active" : ""}" href="/report?days=7">${esc(t(lang, "days7"))}</a><a class="${days === 15 ? "active" : ""}" href="/report?days=15">${esc(t(lang, "days15"))}</a><a class="${days === 30 ? "active" : ""}" href="/report?days=30">${esc(t(lang, "days30"))}</a></div>
+    <div class="periods"><a href="/report?days=${days}&refresh=1" data-loading-nav data-loading-label="${pt ? "Buscando dados…" : "Loading data…"}">${pt ? "↻ Atualizar dados" : "↻ Refresh data"}</a><a data-loading-nav data-loading-label="${pt ? "Buscando dados…" : "Loading data…"}" class="${days === 7 ? "active" : ""}" href="/report?days=7">${esc(t(lang, "days7"))}</a><a data-loading-nav data-loading-label="${pt ? "Buscando dados…" : "Loading data…"}" class="${days === 15 ? "active" : ""}" href="/report?days=15">${esc(t(lang, "days15"))}</a><a data-loading-nav data-loading-label="${pt ? "Buscando dados…" : "Loading data…"}" class="${days === 30 ? "active" : ""}" href="/report?days=30">${esc(t(lang, "days30"))}</a></div>
     <div class="report-summary-grid">
       <div class="report-stat"><span>${esc(t(lang, "sessions"))}</span><strong>${s.sessions}</strong><small>${pt ? `${s.previousSessions} no período anterior` : `${s.previousSessions} in previous period`}</small></div>
       <div class="report-stat"><span>${esc(t(lang, "sets"))}</span><strong>${s.sets}</strong><small>${s.exercises} ${pt ? "exercícios" : "exercises"}</small></div>
@@ -67,6 +67,26 @@ export function renderWorkoutReportPage(report, days, lang, t, esc) {
     <section class="report-section"><div class="section-head"><h3>${pt ? "Treinos realizados" : "Completed workouts"}</h3><span class="section-note">${report.workouts.length}</span></div><div class="workout-list">${workoutRows || `<p class="empty-state">${pt ? "Nenhum treino neste período." : "No workouts in this period."}</p>`}</div></section>
     <script id="story-data" type="application/json">${storyData}</script>
     <script>
+      // Prevent duplicate report requests while navigation is loading.
+      document.querySelectorAll("[data-loading-nav]").forEach(link => {
+        link.dataset.originalLabel = link.textContent;
+        link.addEventListener("click", event => {
+          if (link.dataset.loading) { event.preventDefault(); return; }
+          link.dataset.loading = "1";
+          link.setAttribute("aria-disabled", "true");
+          link.style.pointerEvents = "none";
+          link.style.opacity = ".7";
+          link.textContent = link.dataset.loadingLabel;
+          setTimeout(() => {
+            link.dataset.loading = "";
+            link.removeAttribute("aria-disabled");
+            link.style.pointerEvents = "";
+            link.style.opacity = "";
+            link.textContent = link.dataset.originalLabel;
+          }, 20000);
+        });
+      });
+
       document.getElementById("copy-report")?.addEventListener("click", async function () {
         const field = document.getElementById("report-text");
         try {
