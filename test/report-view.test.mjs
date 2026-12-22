@@ -18,4 +18,7 @@ test("places the copyable coach summary before exercise progress", () => {
   assert.match(html, /canvas\.height = 1920/);
   assert.match(html, /navigator\.canShare/);
   assert.match(html, /coachlink-treino-stories\.png/);
+  assert.match(html, /Músculo mais treinado/);
+  assert.match(html, /Exercício mais frequente/);
+  assert.match(html, /Recorde pessoal de carga/);
 });
