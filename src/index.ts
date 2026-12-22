@@ -315,7 +315,7 @@ function workoutCacheTtl(){
   local.setHours(24,0,0,0);
   return Math.max(1000,local.getTime()-Date.now());
 }
-async function hevyRequest(url,{method="GET",headers={},body=null}={}){
+export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   const workoutRead=method==="GET" && url.includes("/v1/workouts");
   const templateRead=method==="GET" && url.includes("/v1/exercise_templates");
   const cacheable=(workoutRead||templateRead) && headers["X-CoachLink-Refresh"]!=="1";
