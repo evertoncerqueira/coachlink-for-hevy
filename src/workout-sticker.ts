@@ -93,7 +93,9 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
         };
         const svgFor=()=>{
           const title=xml(shorten(data.title,style==="social"?22:28)), date=xml((data.date||"").toUpperCase()), dur=xml(data.duration);
-          const hasDuration=!!data.duration, names=data.exercises||[];
+          const hasDuration=!!data.duration, names=data.exercises||[], summary=data.summary||{};
+          const fmt=n=>Number(n||0).toLocaleString(pt?"pt-BR":"en-US");
+          const setCount=fmt(summary.set_count), repCount=fmt(summary.rep_count), volume=fmt(summary.volume_kg);
           if(style==="minimal"){
             return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="360" viewBox="0 0 1080 360">'+surface("minimal")+
               '<circle cx="78" cy="104" r="8" fill="#3B82F6"/>'+text(108,124,title,62,"#F8FAFC",850,'letter-spacing="-2"')+
@@ -114,20 +116,25 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               text(78,552,date,18,"#B9C7D5",750,'letter-spacing="2"')+text(1000,552,"COACHLINK  /  BUILT TO SHOW UP",16,"#FF713F",950,'text-anchor="end" letter-spacing="2"')+'</svg>';
           }
           const rows=names.slice(0,8).map((name,i)=>{
-            const col=i%2, row=Math.floor(i/2), x=80+col*470, y=1160+row*116;
+            const col=i%2, row=Math.floor(i/2), x=80+col*470, y=1200+row*116;
             return '<path d="M'+x+' '+(y-38)+'h420" stroke="#40546A" stroke-width="2"/>'+text(x,y,("0"+(i+1)).slice(-2),17,"#FF713F",900,'letter-spacing="2"')+text(x+54,y,shorten(name,27),23,"#F8FAFC",800);
           }).join("");
-          const rosterBlock=names.length?'<path d="M76 1100H1004" stroke="#40546A" stroke-width="2"/>'+text(78,1060,pt?"MOVIMENTOS DA SESSÃO":"SESSION MOVEMENTS",19,"#FF713F",900,'letter-spacing="5"')+rows:"";
+          const rosterBlock=names.length?'<path d="M76 1140H1004" stroke="#40546A" stroke-width="2"/>'+text(78,1060,pt?"MOVIMENTOS DA SESSÃO":"SESSION MOVEMENTS",19,"#FF713F",900,'letter-spacing="5"')+rows:"";
           return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">'+surface("social")+
             '<path d="M70 120H1010" stroke="#3B82F6" stroke-width="5"/><path d="M70 120H310" stroke="#FF713F" stroke-width="5"/>'+
             text(76,84,"COACHLINK  /  TRAINING JOURNAL",20,"#DCE8F6",900,'letter-spacing="5"')+
             text(76,250,title,100,"#F8FAFC",950,'letter-spacing="-5"')+
             text(80,310,pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE",20,"#AFC0D2",850,'letter-spacing="5"')+
+            text(82,430,setCount+(pt?" SÉRIES":" SETS"),30,"#FF713F",950,'letter-spacing="1"')+
+            text(998,430,volume+" KG",30,"#F8FAFC",950,'text-anchor="end" letter-spacing="1"')+
+            line(80,470,1000,"#40546A",2)+
             (hasDuration?text(64,690,dur,210,"#F8FAFC",950,'letter-spacing="-10"'):"")+
             text(82,760,pt?"TEMPO DE TREINO":"WORKOUT DURATION",22,"#3B82F6",900,'letter-spacing="6"')+
             '<path d="M80 830H1000" stroke="#40546A" stroke-width="3"/><path d="M80 830H430" stroke="#FF713F" stroke-width="8"/>'+
-            text(82,910,date,22,"#B9C7D5",800,'letter-spacing="3"')+
-            (names.length?text(82,1010,(pt?"SESSÃO":"SESSION")+"  /  "+(pt?"EXERCÍCIOS":"EXERCISES"),18,"#AFC0D2",850,'letter-spacing="4"'):"")+
+            text(82,910,repCount+(pt?" REPETIÇÕES":" REPS"),24,"#F8FAFC",900,'letter-spacing="2"')+
+            text(998,910,fmt(summary.exercise_count)+(pt?" EXERCÍCIOS":" EXERCISES"),20,"#AFC0D2",850,'text-anchor="end" letter-spacing="2"')+
+            text(82,970,date,20,"#B9C7D5",800,'letter-spacing="3"')+
+            (names.length?text(82,1060,(pt?"SESSÃO":"SESSION")+"  /  "+(pt?"EXERCÍCIOS":"EXERCISES"),18,"#AFC0D2",850,'letter-spacing="4"'):"")+
             rosterBlock+
             '<g transform="translate(78 1700)" fill="#FF713F"><rect x="28" y="27" width="112" height="12" rx="6"/><rect x="12" y="10" width="14" height="46" rx="4"/><rect x="0" y="18" width="10" height="30" rx="3"/><rect x="142" y="10" width="14" height="46" rx="4"/><rect x="158" y="18" width="10" height="30" rx="3"/></g>'+
             text(1000,1790,"COACHLINK",28,"#F8FAFC",950,'text-anchor="end" letter-spacing="6"')+
