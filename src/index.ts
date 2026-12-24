@@ -740,7 +740,13 @@ export default {
         if(workout && ((!Array.isArray(workout.exercises)||!workout.exercises.length)||!hasSummary) && workout.id){
           try{
             const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
-            workout=detail.workout||detail||workout;
+            const detailWorkout=detail.workout||detail;
+            workout={
+              ...workout,
+              ...detailWorkout,
+              summary:detailWorkout?.summary?{...(workout.summary||{}),...detailWorkout.summary}:workout.summary,
+              exercises:Array.isArray(detailWorkout?.exercises)&&detailWorkout.exercises.length?detailWorkout.exercises:workout.exercises
+            };
           }catch{/* list response remains usable when workout detail is unavailable */}
         }
         if(!workout) return respond(page(lang,`<section class="hero"><h2>${lang==="pt"?"Nenhum treino encontrado":"No workouts found"}</h2><p>${lang==="pt"?"Registre um treino no Hevy para criar seu sticker.":"Log a workout in Hevy to create your sticker."}</p><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></section>`));
