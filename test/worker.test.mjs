@@ -403,6 +403,11 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /data-style="minimal"/);
   assert.match(html, /data-style="athlete"/);
   assert.match(html, /data-style="social"/);
+  assert.match(html, /id="athlete-calories-input" type="number" min="1"/);
+  assert.match(html, /caloriesControl\.hidden=style!=="athlete"/);
+  assert.match(html, /Number\.isFinite\(calorieValue\)&&calorieValue>0/);
+  assert.match(html, /CALORIAS GASTAS/);
+  assert.match(html, /stroke="#FF7548" stroke-width="3"/);
   assert.match(html, /const w=1080,h=1920/);
   assert.match(html, /const w=1080,h=760/);
   assert.match(html, /const w=1080,h=590/);
