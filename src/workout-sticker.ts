@@ -119,7 +119,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             text(82,910,date,22,"#B9C7D5",800,'letter-spacing="3"')+
             (names.length?text(82,1010,(pt?"SESSÃO":"SESSION")+"  /  "+(pt?"EXERCÍCIOS":"EXERCISES"),18,"#AFC0D2",850,'letter-spacing="4"'):"")+
             rosterBlock+
-            '<g transform="translate(78 1695)" fill="none" stroke="#FF713F" stroke-width="12" stroke-linecap="square" stroke-linejoin="round"><path d="M22 0v76m-22-56v36m0-18h22m0-18h-22m44 0v36m0-18h22m-22-18h22"/></g>'+
+            '<g transform="translate(78 1700)" fill="#FF713F"><rect x="28" y="27" width="112" height="12" rx="6"/><rect x="12" y="10" width="14" height="46" rx="4"/><rect x="0" y="18" width="10" height="30" rx="3"/><rect x="142" y="10" width="14" height="46" rx="4"/><rect x="158" y="18" width="10" height="30" rx="3"/></g>'+
             text(1000,1790,"COACHLINK",28,"#F8FAFC",950,'text-anchor="end" letter-spacing="6"')+
             text(1000,1840,pt?"SEU TRABALHO. SUA HISTÓRIA.":"YOUR WORK. YOUR STORY.",17,"#AFC0D2",800,'text-anchor="end" letter-spacing="3"')+'</svg>';
         };
