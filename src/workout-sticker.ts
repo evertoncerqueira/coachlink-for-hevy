@@ -127,7 +127,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             text(80,310,pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE",20,"#AFC0D2",850,'letter-spacing="5"')+
             text(82,430,setCount+(pt?" SÉRIES":" SETS"),30,"#FF713F",950,'letter-spacing="1"')+
             text(998,430,volume+" KG",30,"#F8FAFC",950,'text-anchor="end" letter-spacing="1"')+
-            line(80,470,1000,"#40546A",2)+
+            line(80,470,1000,470,"#40546A",2)+
             (hasDuration?text(64,690,dur,210,"#F8FAFC",950,'letter-spacing="-10"'):"")+
             text(82,760,pt?"TEMPO DE TREINO":"WORKOUT DURATION",22,"#3B82F6",900,'letter-spacing="6"')+
             '<path d="M80 830H1000" stroke="#40546A" stroke-width="3"/><path d="M80 830H430" stroke="#FF713F" stroke-width="8"/>'+
