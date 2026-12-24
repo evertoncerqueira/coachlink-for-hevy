@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { createHmac } from "node:crypto";
 import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta, ensureFresh, hevyRequest } from "../src/index.ts";
 import { renderWorkoutStickerPage } from "../src/workout-sticker.ts";
@@ -382,6 +383,9 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /SESSION MOVEMENTS/);
   assert.match(html, /canvas.toBlob/);
   assert.match(html, /Bench Press/);
+  const inlineScript = html.match(/<script>\s*([\s\S]*?)<\\/script>/)?.[1];
+  assert.ok(inlineScript, "sticker runtime script should be present");
+  assert.doesNotThrow(() => new vm.Script(inlineScript), "sticker runtime script must parse before the browser runs it");
 });
 
 test("sticker renderer omits duration when workout timestamps are incomplete", () => {
