@@ -736,7 +736,7 @@ export default {
         const workouts=(result.workouts||[]).slice().sort((a,b)=>(Date.parse(b.start_time)||0)-(Date.parse(a.start_time)||0));
         let workout=workouts[0]||null;
         const summaryFields=["exercise_count","set_count","rep_count","volume_kg"];
-        const hasSummary=workout?.summary && summaryFields.some(key=>workout.summary[key]!==undefined && workout.summary[key]!==null && Number.isFinite(Number(workout.summary[key])));
+        const hasSummary=workout?.summary && summaryFields.every(key=>workout.summary[key]!==undefined && workout.summary[key]!==null && Number.isFinite(Number(workout.summary[key])));
         if(workout && ((!Array.isArray(workout.exercises)||!workout.exercises.length)||!hasSummary) && workout.id){
           try{
             const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
