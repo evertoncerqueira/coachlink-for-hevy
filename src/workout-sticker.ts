@@ -1,7 +1,8 @@
 // CoachLink workout stickers — round two.
 // SVG is the source of truth for both preview and PNG export. No workout metrics
 // are derived: only title, timestamps and exercise names supplied by Hevy are used.
-type StickerExercise = { title?: string | null };
+type StickerSet = { weight_kg?: number | null; reps?: number | null; type?: string | null };
+type StickerExercise = { title?: string | null; sets?: StickerSet[] | null };
 type StickerWorkout = {
   title?: string | null;
   start_time?: string | null;
@@ -18,8 +19,17 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
   const mins = Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.round((end - start) / 60000) : null;
   const duration = mins === null ? "" : mins >= 60 ? Math.floor(mins / 60) + "h " + String(mins % 60).padStart(2, "0") + "min" : mins + " min";
   const title = String(workout.title || (pt ? "Treino" : "Workout")).slice(0, 80);
-  const exercises = Array.isArray(workout.exercises) ? workout.exercises.filter(x => x && typeof x.title === "string" && x.title.trim()).map(x => String(x.title).slice(0, 64)) : [];
-  const payload = JSON.stringify({ title, date, duration, pt, exercises }).replace(/</g, "\\u003c");
+  const sourceExercises = Array.isArray(workout.exercises) ? workout.exercises : [];
+  const exercises = sourceExercises.filter(x => x && typeof x.title === "string" && x.title.trim()).map(x => String(x.title).slice(0, 64));
+  const sets = sourceExercises.flatMap(exercise => Array.isArray(exercise?.sets) ? exercise.sets : []);
+  const validSets = sets.filter(set => Number.isFinite(set?.reps) && Number(set.reps) >= 0);
+  const summary = {
+    exercise_count: exercises.length,
+    set_count: sets.length,
+    rep_count: validSets.reduce((total, set) => total + Number(set.reps), 0),
+    volume_kg: sets.reduce((total, set) => total + (Number.isFinite(set?.weight_kg) && Number.isFinite(set?.reps) ? Number(set.weight_kg) * Number(set.reps) : 0), 0),
+  };
+  const payload = JSON.stringify({ title, date, duration, pt, exercises, summary }).replace(/</g, "\\u003c");
   const labels = pt
     ? { minimal:"Minimal", athlete:"Athlete", social:"Social", generate:"Gerar sticker", generating:"Gerando…", download:"Salvar PNG", share:"Compartilhar", back:"Voltar", bg:"Superfície", transparent:"Sem fundo", surface:"Com fundo", status:"Treino concluído", duration:"TEMPO DE TREINO", roster:"MOVIMENTOS DA SESSÃO", footer:"SEU TRABALHO. SUA HISTÓRIA." }
     : { minimal:"Minimal", athlete:"Athlete", social:"Social", generate:"Generate sticker", generating:"Generating…", download:"Save PNG", share:"Share", back:"Back", bg:"Surface", transparent:"No background", surface:"With background", status:"Workout complete", duration:"WORKOUT DURATION", roster:"SESSION MOVEMENTS", footer:"YOUR WORK. YOUR STORY." };
