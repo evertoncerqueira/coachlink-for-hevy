@@ -1,14 +1,24 @@
 // Transparent, client-rendered CoachLink workout stickers.
 // Only workout title and timestamps are rendered. The current Hevy workout
 // payload does not expose aggregate set/repetition/volume totals or PR flags.
-export function renderWorkoutStickerPage(workout, lang, esc) {
+type StickerWorkout = {
+  title?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+};
+
+export function renderWorkoutStickerPage(
+  workout: StickerWorkout,
+  lang: string,
+  esc: (value: unknown) => string,
+) {
   const pt = lang === "pt";
-  const validDate = workout.start_time && Number.isFinite(Date.parse(workout.start_time));
+  const validDate = workout.start_time && Number.isFinite(Date.parse(workout.start_time ?? ""));
   const date = validDate
     ? new Date(workout.start_time).toLocaleDateString(pt ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric" })
     : "";
-  const start = Date.parse(workout.start_time);
-  const end = Date.parse(workout.end_time);
+  const start = Date.parse(workout.start_time ?? "");
+  const end = Date.parse(workout.end_time ?? "");
   const durationMinutes = Number.isFinite(start) && Number.isFinite(end) && end > start
     ? Math.round((end - start) / 60000)
     : null;
