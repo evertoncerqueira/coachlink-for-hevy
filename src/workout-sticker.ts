@@ -136,7 +136,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           visible.forEach((name,index)=>{
             const y=startY+42+index*rowGap;
             out+=text(82,y,String(index+1).padStart(2,"0"),17,"#FF7548",900,'letter-spacing="1"');
-            out+=text(132,y,name,fontSize,"#F8FAFC",750);
+            out+=text(132,y,name,fontSize,"#F8FAFC",750,name.length>58?"textLength=\"850\" lengthAdjust=\"spacingAndGlyphs\"":"");
             out+=rule(130,y+15,1000,y+15,"rgba(169,194,222,.16)",1);
           });
           if(names.length>maxItems){
@@ -181,7 +181,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             {x:550,y:statY+190,v:m.volume,n:statLabels[3]}
           ];
           const statMarkup=stats.map(item=>'<g>'+text(item.x,item.y,item.v===null?"—":item.v,76,"#F8FAFC",950,'letter-spacing="-2"')+label(item.x,item.y+42,item.n)+'</g>').join("");
-          const rosterMarkup=names.length?roster(1450,54,7,22):"";
+          const rosterMarkup=names.length?roster(1380,54,7,22):"";
           return startSvg(w,h)+text(76,86,"COACHLINK  /  TRAINING JOURNAL",19,"#DCE8F6",900,'letter-spacing="4"')+
             rule(76,126,1004,126,"#4B91FF",4)+rule(76,126,320,126,"#FF7548",4)+
             text(76,250,title,94,"#F8FAFC",950,'letter-spacing="-4"')+
