@@ -239,7 +239,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               statCard(620,214,m.exercises,statLabels[0],"exercise")+
               statCard(810,214,m.sets,statLabels[1],"sets")+
               statCard(620,402,m.reps,statLabels[2],"reps",true)+
-              statCard(800,402,m.volume,statLabels[3],"volume")+calorieMarkup+
+              statCard(810,402,m.volume,statLabels[3],"volume")+calorieMarkup+
               '<path d="M620 492H990" stroke="#91a9c4" stroke-opacity=".18"/>'+
               text(626,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  ")||(pt?"SESSÃO REGISTRADA":"SESSION LOGGED"),15,"#A9BACD",850,'letter-spacing="1"')+
               '<text x="640" y="604" fill="#A9BACD" opacity=".72" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="14" font-weight="750" letter-spacing="1.5">'+escapeXml(footerPhrase)+'</text>'+
