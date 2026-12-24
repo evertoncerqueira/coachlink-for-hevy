@@ -216,9 +216,9 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               return '<g transform="translate('+x+' '+y+')" fill="none" stroke="#FF7548" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</g>';
             };
             const statCard=(x,y,value,name,kind,accent=false)=>value===null||value===undefined||value===""?"":'<g>'+
-              metricIcon(kind,x,y-22)+
               text(x,y+34,value,(String(value).length>7?39:58),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-2" style="font-variant-numeric:tabular-nums"')+
-              label(x,y+66,name)+'</g>';
+              metricIcon(kind,x,y+44)+
+              label(x+36,y+66,name)+'</g>';
             const durationMatch=String(dur||"").match(/^(\\d+)(.*)$/);
             const durationMarkup=durationMatch
               ? text(72,378,durationMatch[1],142,"#FF7548",950,'letter-spacing="-7" style="font-variant-numeric:tabular-nums"')+text(72+String(durationMatch[1]).length*75,378,durationMatch[2],92,"#F8FAFC",850,'letter-spacing="-3" style="font-variant-numeric:tabular-nums"')
@@ -240,7 +240,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               statCard(800,402,m.volume,statLabels[3],"volume")+calorieMarkup+
               '<path d="M620 492H990" stroke="#91a9c4" stroke-opacity=".18"/>'+
               text(626,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  ")||(pt?"SESSÃO REGISTRADA":"SESSION LOGGED"),15,"#A9BACD",850,'letter-spacing="1"')+
-              '<text x="626" y="604" fill="#A9BACD" opacity=".72" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="14" font-weight="750" letter-spacing="1.5">'+escapeXml(footerPhrase)+'</text>'+
+              '<text x="640" y="604" fill="#A9BACD" opacity=".72" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="14" font-weight="750" letter-spacing="1.5">'+escapeXml(footerPhrase)+'</text>'+
               text(990,604,"COACHLINK",18,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
           }
           const w=1080,h=1920, statY=1000;
