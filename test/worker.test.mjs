@@ -417,6 +417,10 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /data-bg="surface"/);
   assert.match(html, /stop-opacity=".56"/);
   assert.match(html, /SESSION MOVEMENTS/);
+  assert.match(html, /COACHLINK  \/  ATHLETE/);
+  assert.match(html, /SESSION LOGGED/);
+  assert.match(html, /statCard\(830,402,m.volume/);
+  assert.match(html, /value===null\|\|value===undefined\|\|value===""\?"":/);
   assert.match(html, /canvas.toBlob/);
   assert.match(html, /Bench Press/);
   const inlineScript = html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
