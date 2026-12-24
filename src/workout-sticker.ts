@@ -260,7 +260,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             text(82,770,date,20,"#A9BACD",800,'letter-spacing="3"')+rule(76,850,1004,850)+statMarkup+
             rosterMarkup+rule(76,1810,1004,1810)+
             (data.counters.weekly!==null||data.counters.lifetime!==null?text(78,1840,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),18,"#FF7548",900,'letter-spacing="2"'):"")+
-            text(78,1870,pt?"SEU TRABALHO. SUA HISTÓRIA.":"YOUR WORK. YOUR STORY.",18,"#A9BACD",850,'letter-spacing="3"')+
+            text(78,1870,pt?"TREINO DO DIA.":"YOUR WORK. YOUR STORY.",18,"#A9BACD",850,'letter-spacing="3"')+
             text(1000,1870,"COACHLINK",24,"#F8FAFC",950,'text-anchor="end" letter-spacing="5"')+endSvg;
         };
         const createPng=async()=>{
