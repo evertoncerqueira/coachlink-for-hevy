@@ -10,8 +10,8 @@ type StickerWorkout = {
 };
 export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, esc: (value: unknown) => string) {
   const pt = lang === "pt";
-  const validStart = Boolean(workout.start_time && Number.isFinite(Date.parse(workout.start_time)));
-  const validEnd = Boolean(workout.end_time && Number.isFinite(Date.parse(workout.end_time)));
+  const validStart = Boolean(workout.start_time && Number.isFinite(Date.parse(workout.start_time ?? "")));
+  const validEnd = Boolean(workout.end_time && Number.isFinite(Date.parse(workout.end_time ?? "")));
   const date = validStart ? new Date(workout.start_time as string).toLocaleDateString(pt ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric" }) : "";
   const start = validStart ? Date.parse(workout.start_time as string) : NaN;
   const end = validEnd ? Date.parse(workout.end_time as string) : NaN;
