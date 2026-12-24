@@ -415,7 +415,7 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /statCard\(620,402,m\.reps,statLabels\[2\],"reps",true\)/);
   assert.match(html, /columnGap:24,columnWidth:173,iconSize:26,labelGap:8/);
   assert.match(html, /Math.max\(32,Math.min\(58,58-Math.max\(0,String\(value\).length-4\)\*4\)\)/);
-  assert.match(html, /font-size="13"[^>]*letter-spacing="1.1"/);
+  assert.match(html, /text\(x,y,value,13,"#B8C7D8",800,'letter-spacing="1\.1" textLength="135" lengthAdjust="spacingAndGlyphs"'\)/);
   assert.match(html, /statCard\(810,402,m\.volume,statLabels\[3\],"volume"\)/);
   assert.doesNotMatch(html, /const dateLine=/);
   assert.match(html, /const athleteFooterPhrases=\["training done\.","work done","another one logged\.","done for today\.","session complete\.","kept moving\.","part of the routine\."\]/);
