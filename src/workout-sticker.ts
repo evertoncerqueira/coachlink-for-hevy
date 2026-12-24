@@ -215,10 +215,12 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               };
               return '<g transform="translate('+x+' '+y+')" fill="none" stroke="#FF7548" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</g>';
             };
-            const statCard=(x,y,value,name,kind,accent=false)=>value===null||value===undefined||value===""?"":'<g>'+
-              text(x,y+34,value,(String(value).length>7?39:58),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-2" style="font-variant-numeric:tabular-nums"')+
-              metricIcon(kind,x,y+44)+
-              label(x+36,y+66,name)+'</g>';
+            const metricGrid={columns:2,columnGap:24,columnWidth:173,iconSize:26,labelGap:8};
+            const metricLabel=(x,y,value)=>text(x,y,value,13,"#B8C7D8",800,'letter-spacing="1.1" textLength="135" lengthAdjust="spacingAndGlyphs"');
+            const statCard=(x,y,value,name,kind,accent=false)=>value===null||value===undefined||value===""?"":'<g data-metric-column-width="'+metricGrid.columnWidth+'" style="min-width:0">'+
+              text(x,y+34,value,Math.max(32,Math.min(58,58-Math.max(0,String(value).length-4)*4)),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-1.5" style="font-variant-numeric:tabular-nums"')+
+              '<g style="flex-shrink:0">'+metricIcon(kind,x,y+44)+'</g>'+
+              metricLabel(x+metricGrid.iconSize+metricGrid.labelGap,y+66,name)+'</g>';
             const durationMatch=String(dur||"").match(/^(\\d+)(.*)$/);
             const durationMarkup=durationMatch
               ? text(72,378,durationMatch[1],142,"#FF7548",950,'letter-spacing="-7" style="font-variant-numeric:tabular-nums"')+text(72+String(durationMatch[1]).length*75,378,durationMatch[2],92,"#F8FAFC",850,'letter-spacing="-3" style="font-variant-numeric:tabular-nums"')
