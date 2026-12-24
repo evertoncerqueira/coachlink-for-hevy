@@ -1,6 +1,6 @@
 // CoachLink workout stickers.
 // SVG is the single source of truth for preview and PNG export.
-// Workout totals are read only from workout.summary; they are never recalculated.
+// Prefer Hevy-provided aggregates when present; otherwise derive totals from logged sets.
 type StickerSummary = {
   exercise_count?: number | null;
   set_count?: number | null;
@@ -13,7 +13,7 @@ type StickerWorkout = {
   end_time?: string | null;
   duration?: string | number | null;
   summary?: StickerSummary | null;
-  exercises?: Array<{ title?: string | null }> | null;
+  exercises?: Array<{ title?: string | null; sets?: Array<{ type?: string | null; reps?: number | null; weight_kg?: number | null }> | null }> | null;
 };
 
 const xml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, ch => ({
@@ -30,11 +30,27 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
   const pt = lang === "pt";
   const locale = pt ? "pt-BR" : "en-US";
   const source = workout.summary || {};
+  const exerciseRecords = Array.isArray(workout.exercises) ? workout.exercises : [];
+  const loggedSets = exerciseRecords.flatMap(exercise => Array.isArray(exercise?.sets) ? exercise.sets : []);
+  const calculated = {
+    exercises: exerciseRecords.filter(exercise => typeof exercise?.title === "string" && exercise.title.trim()).length,
+    // Count every set recorded by Hevy, including warmups, failure and dropsets.
+    sets: loggedSets.length,
+    // Sum only explicitly logged non-negative rep counts; null reps are not guessed.
+    reps: loggedSets.reduce((total, set) => total + (metricValue(set?.reps) ?? 0), 0),
+    // External logged volume only: weight_kg × reps when both values exist.
+    // Bodyweight-only and assisted sets without a logged weight are not estimated.
+    volume: loggedSets.reduce((total, set) => {
+      const weight = metricValue(set?.weight_kg);
+      const reps = metricValue(set?.reps);
+      return weight === null || reps === null ? total : total + weight * reps;
+    }, 0),
+  };
   const summary = {
-    exercises: metricValue(source.exercise_count),
-    sets: metricValue(source.set_count),
-    reps: metricValue(source.rep_count),
-    volume: metricValue(source.volume_kg),
+    exercises: metricValue(source.exercise_count) ?? (exerciseRecords.length ? calculated.exercises : null),
+    sets: metricValue(source.set_count) ?? (loggedSets.length ? calculated.sets : null),
+    reps: metricValue(source.rep_count) ?? (loggedSets.length ? calculated.reps : null),
+    volume: metricValue(source.volume_kg) ?? (loggedSets.length ? calculated.volume : null),
   };
   const fmt = (value: number | null) => value === null ? null : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
   const start = workout.start_time && Number.isFinite(Date.parse(workout.start_time)) ? new Date(workout.start_time) : null;
