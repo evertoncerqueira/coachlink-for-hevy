@@ -18,26 +18,26 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
       : durationMinutes + " min")
     : "";
   const title = String(workout.title || (pt ? "Treino" : "Workout")).slice(0, 80);
-  const data = JSON.stringify({ title, date, duration, pt }).replace(/</g, "\\\\u003c");
+  const data = JSON.stringify({ title, date, duration, pt }).replace(/</g, "\\u003c");
   const labels = pt
     ? { eyebrow: "SEU TREINO. SUA FOTO.", intro: "Escolha uma assinatura, um badge ou uma peça editorial para compartilhar.", minimal: "Minimal", athlete: "Athlete", social: "Social", generate: "Gerar sticker", generating: "Gerando…", download: "Salvar PNG", share: "Compartilhar", back: "Voltar", empty: "Não há dados suficientes deste treino para gerar o sticker." }
     : { eyebrow: "YOUR WORKOUT. YOUR PHOTO.", intro: "Choose a signature, a performance badge or an editorial story piece.", minimal: "Minimal", athlete: "Athlete", social: "Social", generate: "Generate sticker", generating: "Generating…", download: "Save PNG", share: "Share", back: "Back", empty: "There is not enough workout data to create a sticker." };
-  return \`
-    <section class="hero"><span class="eyebrow">\${labels.eyebrow}</span><h2>\${pt ? "Sticker do último treino" : "Last workout sticker"}</h2><p>\${labels.intro}</p></section>
+  return `
+    <section class="hero"><span class="eyebrow">${labels.eyebrow}</span><h2>${pt ? "Sticker do último treino" : "Last workout sticker"}</h2><p>${labels.intro}</p></section>
     <section class="share-panel sticker-workspace">
-      <div class="section-head"><h3>\${esc(title)}</h3><span class="section-note">\${esc(date)}</span></div>
-      <div class="sticker-style-picker" role="group" aria-label="\${pt ? "Estilo do sticker" : "Sticker style"}">
-        <button type="button" class="sticker-style" data-style="minimal">\${labels.minimal}</button>
-        <button type="button" class="sticker-style" data-style="athlete">\${labels.athlete}</button>
-        <button type="button" class="sticker-style active" data-style="social" aria-pressed="true">\${labels.social}</button>
+      <div class="section-head"><h3>${esc(title)}</h3><span class="section-note">${esc(date)}</span></div>
+      <div class="sticker-style-picker" role="group" aria-label="${pt ? "Estilo do sticker" : "Sticker style"}">
+        <button type="button" class="sticker-style" data-style="minimal">${labels.minimal}</button>
+        <button type="button" class="sticker-style" data-style="athlete">${labels.athlete}</button>
+        <button type="button" class="sticker-style active" data-style="social" aria-pressed="true">${labels.social}</button>
       </div>
-      <p class="small sticker-style-description" id="sticker-style-description">\${pt ? "Social: composição editorial vertical, feita para Stories." : "Social: a vertical editorial composition, made for Stories."}</p>
-      <div class="sticker-preview-wrap" id="sticker-preview-wrap"><img id="sticker-preview" alt="\${pt ? "Prévia do sticker transparente" : "Transparent sticker preview"}"></div>
-      <div class="action-row"><button type="button" id="generate-sticker">\${labels.generate}</button><a class="btn secondary" href="/sticker?refresh=1" id="refresh-sticker" data-loading-label="\${pt ? "Buscando treino…" : "Loading workout…"}">\${pt ? "↻ Buscar treino novo" : "↻ Check for a new workout"}</a><a class="btn secondary" href="/report">\${esc(labels.back)}</a></div>
-      <div class="action-row" id="sticker-actions"><button type="button" id="share-sticker">\${labels.share}</button><a class="btn secondary" id="download-sticker" download="coachlink-workout.png">\${labels.download}</a></div>
+      <p class="small sticker-style-description" id="sticker-style-description">${pt ? "Social: composição editorial vertical, feita para Stories." : "Social: a vertical editorial composition, made for Stories."}</p>
+      <div class="sticker-preview-wrap" id="sticker-preview-wrap"><img id="sticker-preview" alt="${pt ? "Prévia do sticker transparente" : "Transparent sticker preview"}"></div>
+      <div class="action-row"><button type="button" id="generate-sticker">${labels.generate}</button><a class="btn secondary" href="/sticker?refresh=1" id="refresh-sticker" data-loading-label="${pt ? "Buscando treino…" : "Loading workout…"}">${pt ? "↻ Buscar treino novo" : "↻ Check for a new workout"}</a><a class="btn secondary" href="/report">${esc(labels.back)}</a></div>
+      <div class="action-row" id="sticker-actions"><button type="button" id="share-sticker">${labels.share}</button><a class="btn secondary" id="download-sticker" download="coachlink-workout.png">${labels.download}</a></div>
       <p class="small" id="sticker-status" aria-live="polite"></p>
     </section>
-    <script id="sticker-data" type="application/json">\${data}</script>
+    <script id="sticker-data" type="application/json">${data}</script>
     <style>
       .sticker-workspace{overflow:hidden}
       .sticker-style-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 8px}
@@ -61,9 +61,9 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
         const styleDescription = document.getElementById("sticker-style-description");
         const refreshSticker = document.getElementById("refresh-sticker");
         const descriptions = {
-          minimal: "\${pt ? "Minimal: uma assinatura leve, sem moldura e sem excesso." : "Minimal: a light signature, without a frame or clutter."}",
-          athlete: "\${pt ? "Athlete: badge compacto, com presença e linguagem de performance." : "Athlete: a compact badge with a bold performance identity."}",
-          social: "\${pt ? "Social: composição editorial vertical, otimizada para Stories." : "Social: a vertical editorial composition, optimized for Stories."}"
+          minimal: "${pt ? "Minimal: uma assinatura leve, sem moldura e sem excesso." : "Minimal: a light signature, without a frame or clutter."}",
+          athlete: "${pt ? "Athlete: badge compacto, com presença e linguagem de performance." : "Athlete: a compact badge with a bold performance identity."}",
+          social: "${pt ? "Social: composição editorial vertical, otimizada para Stories." : "Social: a vertical editorial composition, optimized for Stories."}"
         };
         let style = "social";
         let currentBlob = null;
@@ -81,7 +81,7 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
             refreshSticker.removeAttribute("aria-disabled");
             refreshSticker.style.pointerEvents = "";
             refreshSticker.style.opacity = "";
-            refreshSticker.textContent = "\${pt ? "↻ Buscar treino novo" : "↻ Check for a new workout"}";
+            refreshSticker.textContent = "${pt ? "↻ Buscar treino novo" : "↻ Check for a new workout"}";
           }, 20000);
         });
 
@@ -149,7 +149,7 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
         };
         const render = async () => {
           generate.disabled = true;
-          generate.textContent = "\${labels.generating}";
+          generate.textContent = "${labels.generating}";
           try {
             currentBlob = await createPng();
             if (currentUrl) URL.revokeObjectURL(currentUrl);
@@ -162,7 +162,7 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
             status.textContent = String(error.message || error);
           } finally {
             generate.disabled = false;
-            generate.textContent = "\${labels.generate}";
+            generate.textContent = "${labels.generate}";
           }
         };
         styleButtons.forEach(button => button.addEventListener("click", () => {
@@ -191,9 +191,9 @@ export function renderWorkoutStickerPage(workout, lang, esc) {
             return;
           }
           download.click();
-          status.textContent = "\${pt ? "Este navegador não oferece compartilhamento de arquivos. A imagem foi preparada para salvar." : "This browser does not support file sharing. The image is ready to save."}";
+          status.textContent = "${pt ? "Este navegador não oferece compartilhamento de arquivos. A imagem foi preparada para salvar." : "This browser does not support file sharing. The image is ready to save."}";
         });
         render();
       })();
-    </script>\`;
+    </script>`;
 }
