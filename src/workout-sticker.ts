@@ -180,20 +180,24 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               metricCell(560,420,m.reps,statLabels[2])+metricCell(800,420,m.volume,statLabels[3])+
               text(80,492,date,17,"#B8C7D8",750,'letter-spacing="2"')+
               (data.counters.weekly!==null||data.counters.lifetime!==null?text(80,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),15,"#A9BACD",800,'letter-spacing="1"'):"")+
-              text(1000,492,"COACHLINK",17,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
+              text(1000,490,"COACHLINK",17,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
           }
           if(style==="athlete"){
             const w=1080,h=760;
-            const panel='<rect x="64" y="112" width="952" height="548" rx="22" fill="#07111d" fill-opacity=".28" stroke="#9eb6d0" stroke-opacity=".24" stroke-width="1"/>'+
-              '<path d="M86 136H994M86 636H994" stroke="#91a9c4" stroke-opacity=".18"/>'+
-              '<path d="M570 150V612" stroke="#91a9c4" stroke-opacity=".22"/>'+
+            const panel='<rect x="64" y="112" width="952" height="548" rx="22" fill="#07111d" fill-opacity=".28" stroke="#9eb6d0" stroke-opacity=".18" stroke-width="1"/>'+
+              '<path d="M86 136H994M86 636H994" stroke="#91a9c4" stroke-opacity=".14"/>'+
+              '<path d="M570 150V612" stroke="#91a9c4" stroke-opacity=".15"/>'+
               '<path d="M86 112H340" stroke="#FF7548" stroke-width="5"/>'+
               '<path d="M340 112H994" stroke="#4B91FF" stroke-opacity=".8" stroke-width="2"/>';
             const statCard=(x,y,value,name,accent=false)=>value===null||value===undefined||value===""?"":'<g>'+
               '<path d="M'+x+' '+(y-28)+'h42" stroke="'+(accent?"#FF7548":"#F8FAFC")+'" stroke-width="5"/>'+
-              text(x,y+34,value,(String(value).length>7?43:58),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-2"')+
+              text(x,y+34,value,(String(value).length>7?39:58),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-2" style="font-variant-numeric:tabular-nums"')+
               label(x,y+66,name)+'</g>';
-            const durationParts=dur?text(72,378,dur,142,"#FF7548",950,'letter-spacing="-7"')+label(82,420,pt?"DURAÇÃO DA SESSÃO":"SESSION DURATION"):"";
+            const durationMatch=String(dur||"").match(/^(\\d+)(.*)$/);
+            const durationMarkup=durationMatch
+              ? text(72,378,durationMatch[1],142,"#FF7548",950,'letter-spacing="-7" style="font-variant-numeric:tabular-nums"')+text(72+String(durationMatch[1]).length*75,378,durationMatch[2],92,"#F8FAFC",850,'letter-spacing="-3" style="font-variant-numeric:tabular-nums"')
+              : (dur?text(72,378,dur,142,"#FF7548",950,'letter-spacing="-7" style="font-variant-numeric:tabular-nums"'):"");
+            const durationParts=dur?durationMarkup+label(82,420,pt?"DURAÇÃO DA SESSÃO":"SESSION DURATION"):"";
             const dateLine=date?text(82,604,date,18,"#A9BACD",800,'letter-spacing="2"'):"";
             return startSvg(w,h)+panel+
               text(78,76,"COACHLINK  /  ATHLETE",18,"#D7E3F1",900,'letter-spacing="4"')+
@@ -203,9 +207,9 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               '<path d="M78 474H520" stroke="#FF7548" stroke-opacity=".8" stroke-width="2"/>'+
               '<path d="M78 488H360" stroke="#4B91FF" stroke-opacity=".8" stroke-width="2"/>'+
               statCard(620,214,m.exercises,statLabels[0])+
-              statCard(810,214,m.sets,statLabels[1],true)+
+              statCard(810,214,m.sets,statLabels[1])+
               statCard(620,402,m.reps,statLabels[2],true)+
-              statCard(810,402,m.volume,statLabels[3])+
+              statCard(800,402,m.volume,statLabels[3])+
               '<path d="M620 492H990" stroke="#91a9c4" stroke-opacity=".18"/>'+
               text(626,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  ")||(pt?"SESSÃO REGISTRADA":"SESSION LOGGED"),15,"#A9BACD",850,'letter-spacing="1"')+
               dateLine+
