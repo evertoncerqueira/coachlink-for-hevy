@@ -15,7 +15,7 @@ export function renderWorkoutStickerPage(
   const pt = lang === "pt";
   const validDate = workout.start_time && Number.isFinite(Date.parse(workout.start_time ?? ""));
   const date = validDate
-    ? new Date(workout.start_time).toLocaleDateString(pt ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric" })
+    ? new Date(workout.start_time ?? "").toLocaleDateString(pt ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric" })
     : "";
   const start = Date.parse(workout.start_time ?? "");
   const end = Date.parse(workout.end_time ?? "");
