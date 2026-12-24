@@ -428,6 +428,27 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.doesNotThrow(() => new vm.Script(inlineScript), "sticker runtime script must parse before the browser runs it");
 });
 
+test("sticker renderer derives missing metrics from logged Hevy sets", () => {
+  const workout = {
+    title: "Upper",
+    start_time: "2026-12-24T10:00:00Z",
+    end_time: "2026-12-24T10:57:00Z",
+    exercises: [
+      { title: "Bench Press", sets: [
+        { type: "normal", reps: 10, weight_kg: 80 },
+        { type: "warmup", reps: 5, weight_kg: 40 },
+      ] },
+      { title: "Lat Pulldown", sets: [
+        { type: "normal", reps: 8, weight_kg: 50 },
+      ] },
+    ],
+  };
+  const html = renderWorkoutStickerPage(workout, "pt", value => String(value));
+  assert.match(html, /"exercises":"2"/);
+  assert.match(html, /"sets":"3"/);
+  assert.match(html, /"reps":"23"/);
+  assert.match(html, /"volume":"1\.400 kg"/);
+});
 test("sticker renderer omits duration when workout timestamps are incomplete", () => {
   const html = renderWorkoutStickerPage({ title: "Upper", start_time: "2026-12-24T10:00:00Z" }, "pt", value => String(value));
   assert.doesNotMatch(html, /57 min/);
