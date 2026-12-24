@@ -30,10 +30,10 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
   const pt = lang === "pt";
   const locale = pt ? "pt-BR" : "en-US";
   const source = workout.summary || {};
-  const exercises = Array.isArray(workout.exercises) ? workout.exercises : [];
-  const loggedSets = exercises.flatMap(exercise => Array.isArray(exercise?.sets) ? exercise.sets : []);
+  const exerciseRecords = Array.isArray(workout.exercises) ? workout.exercises : [];
+  const loggedSets = exerciseRecords.flatMap(exercise => Array.isArray(exercise?.sets) ? exercise.sets : []);
   const calculated = {
-    exercises: exercises.filter(exercise => typeof exercise?.title === "string" && exercise.title.trim()).length,
+    exercises: exerciseRecords.filter(exercise => typeof exercise?.title === "string" && exercise.title.trim()).length,
     // Count every set recorded by Hevy, including warmups, failure and dropsets.
     sets: loggedSets.length,
     // Sum only explicitly logged non-negative rep counts; null reps are not guessed.
@@ -47,7 +47,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
     }, 0),
   };
   const summary = {
-    exercises: metricValue(source.exercise_count) ?? (exercises.length ? calculated.exercises : null),
+    exercises: metricValue(source.exercise_count) ?? (exerciseRecords.length ? calculated.exercises : null),
     sets: metricValue(source.set_count) ?? (loggedSets.length ? calculated.sets : null),
     reps: metricValue(source.rep_count) ?? (loggedSets.length ? calculated.reps : null),
     volume: metricValue(source.volume_kg) ?? (loggedSets.length ? calculated.volume : null),
