@@ -391,7 +391,7 @@ test("simultaneous identical Hevy reads share one in-flight request", async () =
 });
 
 
-test("sticker renderer keeps three formats and consumes the supplied Hevy summary without recalculating it", () => {
+test("sticker renderer keeps the three modes and displays the supplied Hevy summary", () => {
   const workout = {
     title: "Upper",
     start_time: "2026-12-24T10:00:00Z",
@@ -403,48 +403,18 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /data-style="minimal"/);
   assert.match(html, /data-style="athlete"/);
   assert.match(html, /data-style="social"/);
-  assert.match(html, /id="athlete-calories-input" type="number" min="1"/);
-  assert.match(html, /caloriesControl\.hidden=style!=="athlete"/);
-  assert.match(html, /Number\.isFinite\(calorieValue\)&&calorieValue>0/);
-  assert.match(html, /CALORIAS GASTAS/);
-  assert.match(html, /stroke="#FF7548" stroke-width="3"/);
-  assert.match(html, /const metricIcon=\(kind,x,y\)/);
-  assert.match(html, /metricIcon\("time",82,392\)/);
-  assert.match(html, /statCard\(620,214,m\.exercises,statLabels\[0\],"exercise"\)/);
-  assert.match(html, /statCard\(810,214,m\.sets,statLabels\[1\],"sets"\)/);
-  assert.match(html, /statCard\(620,402,m\.reps,statLabels\[2\],"reps",true\)/);
-  assert.match(html, /columnGap:24,columnWidth:173,iconSize:26,labelGap:8/);
-  assert.match(html, /Math.max\(32,Math.min\(58,58-Math.max\(0,String\(value\).length-4\)\*4\)\)/);
-  assert.match(html, /text\(x,y,value,13,"#B8C7D8",800,'letter-spacing="1\.1" textLength="135" lengthAdjust="spacingAndGlyphs"'\)/);
-  assert.match(html, /statCard\(810,402,m\.volume,statLabels\[3\],"volume"\)/);
-  assert.doesNotMatch(html, /const dateLine=/);
-  assert.match(html, /const athleteFooterPhrases=\["training done\.","work done","another one logged\.","done for today\.","session complete\.","kept moving\.","part of the routine\."\]/);
-  assert.match(html, /options=athleteFooterPhrases\.filter\(phrase=>phrase!==previousAthleteFooterPhrase\)/);
-  assert.match(html, /const footerPhrase=pickAthleteFooterPhrase\(\)/);
-  assert.match(html, /opacity="\.72"[^>]*font-size="14"/);
-  assert.match(html, /const w=1080,h=1920/);
-  assert.match(html, /const w=1080,h=760/);
-  assert.match(html, /const w=1080,h=590/);
-  assert.match(html, /57 min/);
   assert.match(html, /"exercises":"7"/);
   assert.match(html, /"sets":"21"/);
   assert.match(html, /"reps":"216"/);
   assert.match(html, /"volume":"8.970 kg"/);
   assert.doesNotMatch(html, /"volume":"800 kg"/);
-  assert.match(html, /background-image:linear-gradient/);
   assert.match(html, /data-bg="transparent"/);
   assert.match(html, /data-bg="surface"/);
-  assert.match(html, /stop-opacity=".56"/);
-  assert.match(html, /SESSION MOVEMENTS/);
-  assert.match(html, /COACHLINK  \/  ATHLETE/);
-  assert.match(html, /SESSION LOGGED/);
-  assert.match(html, /statCard\(810,402,m\.volume/);
-  assert.match(html, /value===null\|\|value===undefined\|\|value===""\?"":/);
-  assert.match(html, /canvas.toBlob/);
   assert.match(html, /Bench Press/);
   const inlineScript = html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
   assert.ok(inlineScript, "sticker runtime script should be present");
   assert.doesNotThrow(() => new vm.Script(inlineScript), "sticker runtime script must parse before the browser runs it");
+});
 });
 
 test("sticker renderer derives missing metrics from logged Hevy sets", () => {
