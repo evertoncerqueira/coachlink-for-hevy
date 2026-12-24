@@ -367,8 +367,8 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /data-style="athlete"/);
   assert.match(html, /data-style="social"/);
   assert.match(html, /viewBox="0 0 1080 1920"/);
-  assert.match(html, /width="1080" height="760" viewBox="0 0 1080 760"/);
-  assert.match(html, /width="1080" height="560" viewBox="0 0 1080 560"/);
+  assert.match(html, /const w=1080,h=760/);
+  assert.match(html, /const w=1080,h=560/);
   assert.match(html, /57 min/);
   assert.match(html, /"exercises":"7"/);
   assert.match(html, /"sets":"21"/);
