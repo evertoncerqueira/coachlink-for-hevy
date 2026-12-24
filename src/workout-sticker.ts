@@ -13,6 +13,7 @@ type StickerWorkout = {
   end_time?: string | null;
   duration?: string | number | null;
   summary?: StickerSummary | null;
+  stickerCounters?: { weekly?: number | null; lifetime?: number | null } | null;
   exercises?: Array<{ title?: string | null; sets?: Array<{ type?: string | null; reps?: number | null; weight_kg?: number | null }> | null }> | null;
 };
 
@@ -69,7 +70,12 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
     ? workout.exercises.filter(item => item && typeof item.title === "string" && item.title.trim()).map(item => item.title!.trim())
     : [];
   const payload = JSON.stringify({
-    title, date, duration, pt, exercises, summary: {
+    title, date, duration, pt, exercises,
+    counters: {
+      weekly: metricValue(workout.stickerCounters?.weekly),
+      lifetime: metricValue(workout.stickerCounters?.lifetime)
+    },
+    summary: {
       exercises: fmt(summary.exercises), sets: fmt(summary.sets),
       reps: fmt(summary.reps), volume: summary.volume === null ? null : fmt(summary.volume) + " kg"
     }
@@ -173,6 +179,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               metricCell(80,420,m.exercises,statLabels[0])+metricCell(320,420,m.sets,statLabels[1],true)+
               metricCell(560,420,m.reps,statLabels[2])+metricCell(800,420,m.volume,statLabels[3])+
               text(80,510,date,17,"#A9BACD",750,'letter-spacing="2"')+
+              (data.counters.weekly!==null||data.counters.lifetime!==null?text(80,548,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),15,"#A9BACD",800,'letter-spacing="1"'):"")+
               text(1000,510,"COACHLINK",17,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
           }
           if(style==="athlete"){
@@ -200,7 +207,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               statCard(626,402,m.reps,statLabels[2],true)+
               statCard(830,402,m.volume,statLabels[3])+
               '<path d="M626 492H1004" stroke="#91a9c4" stroke-opacity=".18"/>'+
-              text(626,550,pt?"SESSÃO REGISTRADA":"SESSION LOGGED",16,"#A9BACD",850,'letter-spacing="3"')+
+              text(626,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  ")||(pt?"SESSÃO REGISTRADA":"SESSION LOGGED"),15,"#A9BACD",850,'letter-spacing="1"')+
               dateLine+
               text(1000,604,"COACHLINK",18,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
           }
@@ -220,6 +227,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             (dur?text(68,620,dur,208,"#F8FAFC",950,'letter-spacing="-9"')+text(82,676,pt?"TEMPO DE TREINO":"WORKOUT DURATION",18,"#4B91FF",900,'letter-spacing="4"'):"")+
             text(82,770,date,20,"#A9BACD",800,'letter-spacing="3"')+rule(76,850,1004,850)+statMarkup+
             rosterMarkup+rule(76,1810,1004,1810)+
+            (data.counters.weekly!==null||data.counters.lifetime!==null?text(78,1840,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),18,"#FF7548",900,'letter-spacing="2"'):"")+
             text(78,1870,pt?"SEU TRABALHO. SUA HISTÓRIA.":"YOUR WORK. YOUR STORY.",18,"#A9BACD",850,'letter-spacing="3"')+
             text(1000,1870,"COACHLINK",24,"#F8FAFC",950,'text-anchor="end" letter-spacing="5"')+endSvg;
         };
