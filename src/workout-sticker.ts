@@ -1,209 +1,165 @@
-// Transparent, client-rendered CoachLink workout stickers.
-// Only workout title and timestamps are rendered. The current Hevy workout
-// payload does not expose aggregate set/repetition/volume totals or PR flags.
+// CoachLink workout stickers — round two.
+// SVG is the source of truth for both preview and PNG export. No workout metrics
+// are derived: only title, timestamps and exercise names supplied by Hevy are used.
+type StickerExercise = { title?: string | null };
 type StickerWorkout = {
   title?: string | null;
   start_time?: string | null;
   end_time?: string | null;
+  exercises?: StickerExercise[] | null;
 };
-
-export function renderWorkoutStickerPage(
-  workout: StickerWorkout,
-  lang: string,
-  esc: (value: unknown) => string,
-) {
+export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, esc: (value: unknown) => string) {
   const pt = lang === "pt";
-  const validDate = workout.start_time && Number.isFinite(Date.parse(workout.start_time ?? ""));
-  const date = validDate
-    ? new Date(workout.start_time ?? "").toLocaleDateString(pt ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric" })
-    : "";
-  const start = Date.parse(workout.start_time ?? "");
-  const end = Date.parse(workout.end_time ?? "");
-  const durationMinutes = Number.isFinite(start) && Number.isFinite(end) && end > start
-    ? Math.round((end - start) / 60000)
-    : null;
-  const duration = durationMinutes !== null
-    ? (durationMinutes >= 60
-      ? Math.floor(durationMinutes / 60) + "h " + String(durationMinutes % 60).padStart(2, "0") + "min"
-      : durationMinutes + " min")
-    : "";
+  const validStart = Boolean(workout.start_time && Number.isFinite(Date.parse(workout.start_time ?? "")));
+  const validEnd = Boolean(workout.end_time && Number.isFinite(Date.parse(workout.end_time ?? "")));
+  const date = validStart ? new Date(workout.start_time as string).toLocaleDateString(pt ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric" }) : "";
+  const start = validStart ? Date.parse(workout.start_time as string) : NaN;
+  const end = validEnd ? Date.parse(workout.end_time as string) : NaN;
+  const mins = Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.round((end - start) / 60000) : null;
+  const duration = mins === null ? "" : mins >= 60 ? Math.floor(mins / 60) + "h " + String(mins % 60).padStart(2, "0") + "min" : mins + " min";
   const title = String(workout.title || (pt ? "Treino" : "Workout")).slice(0, 80);
-  const data = JSON.stringify({ title, date, duration, pt }).replace(/</g, "\\u003c");
+  const exercises = Array.isArray(workout.exercises) ? workout.exercises.filter(x => x && typeof x.title === "string" && x.title.trim()).map(x => String(x.title).slice(0, 64)) : [];
+  const payload = JSON.stringify({ title, date, duration, pt, exercises }).replace(/</g, "\\u003c");
   const labels = pt
-    ? { eyebrow: "SEU TREINO. SUA FOTO.", intro: "Escolha uma assinatura, um badge ou uma peça editorial para compartilhar.", minimal: "Minimal", athlete: "Athlete", social: "Social", generate: "Gerar sticker", generating: "Gerando…", download: "Salvar PNG", share: "Compartilhar", back: "Voltar", empty: "Não há dados suficientes deste treino para gerar o sticker." }
-    : { eyebrow: "YOUR WORKOUT. YOUR PHOTO.", intro: "Choose a signature, a performance badge or an editorial story piece.", minimal: "Minimal", athlete: "Athlete", social: "Social", generate: "Generate sticker", generating: "Generating…", download: "Save PNG", share: "Share", back: "Back", empty: "There is not enough workout data to create a sticker." };
+    ? { minimal:"Minimal", athlete:"Athlete", social:"Social", generate:"Gerar sticker", generating:"Gerando…", download:"Salvar PNG", share:"Compartilhar", back:"Voltar", bg:"Superfície", transparent:"Sem fundo", surface:"Com fundo", status:"Treino concluído", duration:"TEMPO DE TREINO", roster:"MOVIMENTOS DA SESSÃO", footer:"SEU TRABALHO. SUA HISTÓRIA." }
+    : { minimal:"Minimal", athlete:"Athlete", social:"Social", generate:"Generate sticker", generating:"Generating…", download:"Save PNG", share:"Share", back:"Back", bg:"Surface", transparent:"No background", surface:"With background", status:"Workout complete", duration:"WORKOUT DURATION", roster:"SESSION MOVEMENTS", footer:"YOUR WORK. YOUR STORY." };
   return `
-    <section class="hero"><span class="eyebrow">${labels.eyebrow}</span><h2>${pt ? "Sticker do último treino" : "Last workout sticker"}</h2><p>${labels.intro}</p></section>
+    <section class="hero"><span class="eyebrow">COACHLINK / STICKER LAB</span><h2>${pt ? "Sticker do último treino" : "Last workout sticker"}</h2><p>${pt ? "Três identidades. Uma sessão. Pronto para compartilhar." : "Three identities. One session. Ready to share."}</p></section>
     <section class="share-panel sticker-workspace">
       <div class="section-head"><h3>${esc(title)}</h3><span class="section-note">${esc(date)}</span></div>
       <div class="sticker-style-picker" role="group" aria-label="${pt ? "Estilo do sticker" : "Sticker style"}">
-        <button type="button" class="sticker-style" data-style="minimal">${labels.minimal}</button>
-        <button type="button" class="sticker-style" data-style="athlete">${labels.athlete}</button>
-        <button type="button" class="sticker-style active" data-style="social" aria-pressed="true">${labels.social}</button>
+        <button type="button" class="sticker-style" data-style="minimal" aria-pressed="false">Minimal</button>
+        <button type="button" class="sticker-style" data-style="athlete" aria-pressed="false">Athlete</button>
+        <button type="button" class="sticker-style active" data-style="social" aria-pressed="true">Social</button>
       </div>
-      <p class="small sticker-style-description" id="sticker-style-description">${pt ? "Social: composição editorial vertical, feita para Stories." : "Social: a vertical editorial composition, made for Stories."}</p>
-      <div class="sticker-preview-wrap" id="sticker-preview-wrap"><img id="sticker-preview" alt="${pt ? "Prévia do sticker transparente" : "Transparent sticker preview"}"></div>
-      <div class="action-row"><button type="button" id="generate-sticker">${labels.generate}</button><a class="btn secondary" href="/sticker?refresh=1" id="refresh-sticker" data-loading-label="${pt ? "Buscando treino…" : "Loading workout…"}">${pt ? "↻ Buscar treino novo" : "↻ Check for a new workout"}</a><a class="btn secondary" href="/report">${esc(labels.back)}</a></div>
+      <div class="sticker-options">
+        <span class="sticker-option-label">${labels.bg}</span>
+        <div class="sticker-background-picker" role="group" aria-label="${labels.bg}">
+          <button type="button" class="sticker-bg active" data-bg="transparent" aria-pressed="true">${labels.transparent}</button>
+          <button type="button" class="sticker-bg" data-bg="surface" aria-pressed="false">${labels.surface}</button>
+        </div>
+      </div>
+      <p class="small sticker-style-description" id="sticker-style-description"></p>
+      <div class="sticker-preview-wrap" id="sticker-preview-wrap"><img id="sticker-preview" alt="${pt ? "Prévia do sticker" : "Sticker preview"}"></div>
+      <div class="action-row"><button type="button" id="generate-sticker">${labels.generate}</button><a class="btn secondary" href="/sticker?refresh=1" id="refresh-sticker" data-loading-label="${pt ? "Buscando treino…" : "Loading workout…"}">${pt ? "↻ Buscar treino novo" : "↻ Check for a new workout"}</a><a class="btn secondary" href="/report">${labels.back}</a></div>
       <div class="action-row" id="sticker-actions"><button type="button" id="share-sticker">${labels.share}</button><a class="btn secondary" id="download-sticker" download="coachlink-workout.png">${labels.download}</a></div>
       <p class="small" id="sticker-status" aria-live="polite"></p>
     </section>
-    <script id="sticker-data" type="application/json">${data}</script>
+    <script id="sticker-data" type="application/json">${payload}</script>
     <style>
       .sticker-workspace{overflow:hidden}
-      .sticker-style-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 8px}
-      .sticker-style{min-height:44px;padding:9px 10px;background:#101d2b;border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:750;letter-spacing:.02em}
+      .sticker-style-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+      .sticker-style,.sticker-bg{min-height:42px;padding:8px 12px;background:#101d2b;border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:750}
       .sticker-style.active{border-color:#3b82f6;color:#f8fafc;background:#142b46;box-shadow:inset 0 -2px #3b82f6}
-      .sticker-style-description{min-height:20px}
+      .sticker-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+      .sticker-option-label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+      .sticker-background-picker{display:inline-flex;padding:3px;gap:3px;border:1px solid var(--line);border-radius:10px;background:#0c1723}
+      .sticker-bg{min-height:32px;padding:5px 11px;border:0;border-radius:7px;font-size:12px}
+      .sticker-bg.active{background:#213a55;color:#fff}
+      .sticker-style-description{min-height:18px}
       .sticker-preview-wrap{min-height:300px;margin:16px 0;padding:18px;display:grid;place-items:center;border:1px solid var(--line);border-radius:16px;background-color:#111923;background-image:linear-gradient(45deg,#1a2633 25%,transparent 25%),linear-gradient(-45deg,#1a2633 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#1a2633 75%),linear-gradient(-45deg,transparent 75%,#1a2633 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0}
-      #sticker-preview{display:block;width:auto;height:auto;max-width:100%;max-height: min(72vh,760px);object-fit:contain}
-      #sticker-actions{display:flex}
-      #download-sticker{display:inline-flex;align-items:center;justify-content:center}
-      @media(max-width:520px){.sticker-preview-wrap{min-height:260px;padding:10px}.sticker-style{font-size:12px;padding:8px 4px}#sticker-preview{max-height:68vh}}
+      #sticker-preview{display:block;width:auto;height:auto;max-width:100%;max-height:min(72vh,760px);object-fit:contain}
+      #sticker-actions{display:flex}#download-sticker{display:inline-flex;align-items:center;justify-content:center}
+      @media(max-width:520px){.sticker-preview-wrap{min-height:260px;padding:10px}.sticker-style{font-size:12px;padding:8px 4px}#sticker-preview{max-height:68vh}.sticker-options{gap:8px}}
     </style>
     <script>
       (() => {
-        const data = JSON.parse(document.getElementById("sticker-data").textContent);
-        const preview = document.getElementById("sticker-preview");
-        const generate = document.getElementById("generate-sticker");
-        const download = document.getElementById("download-sticker");
-        const status = document.getElementById("sticker-status");
-        const styleButtons = [...document.querySelectorAll("[data-style]")];
-        const styleDescription = document.getElementById("sticker-style-description");
-        const refreshSticker = document.getElementById("refresh-sticker");
-        const descriptions = {
-          minimal: "${pt ? "Minimal: uma assinatura leve, sem moldura e sem excesso." : "Minimal: a light signature, without a frame or clutter."}",
-          athlete: "${pt ? "Athlete: badge compacto, com presença e linguagem de performance." : "Athlete: a compact badge with a bold performance identity."}",
-          social: "${pt ? "Social: composição editorial vertical, otimizada para Stories." : "Social: a vertical editorial composition, optimized for Stories."}"
+        const data=JSON.parse(document.getElementById("sticker-data").textContent);
+        const preview=document.getElementById("sticker-preview"), generate=document.getElementById("generate-sticker");
+        const download=document.getElementById("download-sticker"), status=document.getElementById("sticker-status");
+        const styleButtons=[...document.querySelectorAll("[data-style]")], bgButtons=[...document.querySelectorAll("[data-bg]")];
+        const description=document.getElementById("sticker-style-description"), refresh=document.getElementById("refresh-sticker");
+        const pt=data.pt, copy=(pt?{minimal:"Minimal: assinatura leve, sem módulos nem excesso.",athlete:"Athlete: badge de treino com cortes, ritmo e contraste de competição.",social:"Social: pôster editorial vertical com duração e movimentos da sessão."}:{minimal:"Minimal: a light signature, with no extra modules.",athlete:"Athlete: a training badge with cuts, rhythm and competition contrast.",social:"Social: a vertical editorial poster with duration and session movements."});
+        let style="social", background="transparent", blob=null, objectUrl=null;
+        const xml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
+        const shorten=(s,n)=>String(s||"").length>n?String(s).slice(0,n-1).trimEnd()+"…":String(s||"");
+        const text=(x,y,value,size,fill="#F8FAFC",weight=800,extra="")=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="Arial,Helvetica,sans-serif" font-size="'+size+'" font-weight="'+weight+'" '+extra+'>'+xml(value)+'</text>';
+        const line=(x1,y1,x2,y2,fill,width,opacity=1)=>'<path d="M'+x1+' '+y1+'H'+x2+'" stroke="'+fill+'" stroke-width="'+width+'" opacity="'+opacity+'"/>';
+        const surface=(kind)=> {
+          if(background!=="surface") return "";
+          if(kind==="minimal") return '<rect x="28" y="30" width="1024" height="240" rx="28" fill="#0B1420" fill-opacity=".88" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="2"/>';
+          if(kind==="athlete") return '<path d="M45 62L980 24 1035 500 95 560 22 470Z" fill="#0B1420" fill-opacity=".94"/>';
+          return '<path d="M40 38H1040V1880H40Z" fill="#0B1420" fill-opacity=".94"/>';
         };
-        let style = "social";
-        let currentBlob = null;
-        let currentUrl = null;
-
-        refreshSticker?.addEventListener("click", event => {
-          if (refreshSticker.dataset.loading) { event.preventDefault(); return; }
-          refreshSticker.dataset.loading = "1";
-          refreshSticker.setAttribute("aria-disabled", "true");
-          refreshSticker.style.pointerEvents = "none";
-          refreshSticker.style.opacity = ".7";
-          refreshSticker.textContent = refreshSticker.dataset.loadingLabel;
-          setTimeout(() => {
-            refreshSticker.dataset.loading = "";
-            refreshSticker.removeAttribute("aria-disabled");
-            refreshSticker.style.pointerEvents = "";
-            refreshSticker.style.opacity = "";
-            refreshSticker.textContent = "${pt ? "↻ Buscar treino novo" : "↻ Check for a new workout"}";
-          }, 20000);
-        });
-
-        const escXml = value => String(value).replace(/[&<>"']/g, char => ({
-          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"
-        })[char]);
-        const fit = (value, max) => {
-          const text = String(value);
-          if (text.length <= max) return text;
-          return text.slice(0, max - 1).trimEnd() + "…";
-        };
-        const svgFor = () => {
-          const title = escXml(fit(data.title, style === "social" ? 25 : 30));
-          const date = escXml(data.date.toUpperCase());
-          const duration = escXml(data.duration);
-          const hasDuration = Boolean(data.duration);
-          const durationLabel = data.pt ? "TEMPO DE TREINO" : "WORKOUT DURATION";
-          const completed = data.pt ? "TREINO CONCLUÍDO" : "WORKOUT COMPLETE";
-          if (style === "minimal") {
-            return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="300" viewBox="0 0 1080 300"><defs><filter id="shadow" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur stdDeviation="5"/></filter></defs>' +
-              '<circle cx="48" cy="82" r="9" fill="#3B82F6"/><text x="78" y="94" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="58" font-weight="850" letter-spacing="-2">' + title + '</text>' +
-              (hasDuration ? '<text x="80" y="178" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="54" font-weight="800">' + duration + '</text>' : '') +
-              '<text x="82" y="220" fill="#B8C7D8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="18" font-weight="700" letter-spacing="3">' + (hasDuration ? durationLabel : completed) + '</text>' +
-              '<text x="82" y="270" fill="#9AABBE" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="19" font-weight="600" letter-spacing="1">' + date + '</text>' +
-              '<text x="1000" y="270" text-anchor="end" fill="#B8C7D8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="17" font-weight="800" letter-spacing="3">COACHLINK</text></svg>';
+        const svgFor=()=>{
+          const title=xml(shorten(data.title,style==="social"?22:28)), date=xml((data.date||"").toUpperCase()), dur=xml(data.duration);
+          const hasDuration=!!data.duration, names=data.exercises||[];
+          if(style==="minimal"){
+            return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="300" viewBox="0 0 1080 300">'+surface("minimal")+
+              '<circle cx="50" cy="82" r="9" fill="#3B82F6"/>'+text(82,100,title,58,"#F8FAFC",850,'letter-spacing="-2"')+
+              (hasDuration?text(82,184,dur,54,"#F8FAFC",850,'letter-spacing="-1"'):"")+
+              text(84,224,hasDuration?(pt?"TEMPO DE TREINO":"WORKOUT DURATION"):(pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE"),17,"#AFC0D2",800,'letter-spacing="3"')+
+              text(84,270,date,18,"#9AABBE",700,'letter-spacing="1"')+text(1000,270,"COACHLINK",17,"#B8C7D8",850,'text-anchor="end" letter-spacing="3"')+'</svg>';
           }
-          if (style === "athlete") {
-            return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="540" viewBox="0 0 1080 540"><path d="M30 48H1050V492H30Z" fill="#0B1420" stroke="#FF713F" stroke-width="5"/><path d="M30 48H1050L980 112H30Z" fill="#111827"/>' +
-              '<path d="M76 140h58m-48-18v36m38-36v36" stroke="#FF713F" stroke-width="10" stroke-linecap="square"/>' +
-              '<text x="170" y="154" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="24" font-weight="850" letter-spacing="5">COACHLINK / PERFORMANCE</text>' +
-              '<text x="76" y="250" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="66" font-weight="950" font-style="italic" letter-spacing="-2">' + title + '</text>' +
-              (hasDuration ? '<text x="76" y="362" fill="#FF713F" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="72" font-weight="950" font-style="italic">' + duration + '</text>' : '') +
-              '<text x="80" y="410" fill="#C2CDDA" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="18" font-weight="800" letter-spacing="4">' + (hasDuration ? durationLabel : completed) + '</text>' +
-              '<path d="M76 444H1000" stroke="#FF713F" stroke-width="2" opacity=".75"/><text x="78" y="476" fill="#AFC0D2" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" font-weight="700" letter-spacing="2">' + date + '</text>' +
-              '<text x="1000" y="476" text-anchor="end" fill="#FF713F" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="17" font-weight="900" letter-spacing="3">BUILT TO SHOW UP</text></svg>';
+          if(style==="athlete"){
+            const roster=names.slice(0,2).map((name,i)=>text(92,424+i*34,shorten(name,30).toUpperCase(),19,"#D7E1EC",800,'letter-spacing="1"')).join("");
+            return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">'+surface("athlete")+
+              '<path d="M28 82L1000 28 1040 78 100 132Z" fill="#FF713F"/><path d="M58 90L968 42" stroke="#F8FAFC" stroke-width="3" opacity=".8"/>'+
+              text(76,82,"CL / TRAINING UNIT",20,"#0B1420",950,'letter-spacing="5"')+
+              '<path d="M800 135l150 0-42 42H758Z" fill="#FF713F"/>'+text(872,164,"SESSION",17,"#0B1420",950,'text-anchor="middle" letter-spacing="2"')+
+              text(76,260,title,76,"#F8FAFC",950,'font-style="italic" letter-spacing="-3"')+
+              (hasDuration?text(70,390,dur,112,"#FF713F",950,'font-style="italic" letter-spacing="-6"'):"")+
+              text(78,430,pt?"TEMPO EM MOVIMENTO":"TIME IN MOTION",16,"#F8FAFC",850,'letter-spacing="4"')+
+              '<path d="M720 230l250 0-70 70H650Z" fill="none" stroke="#FF713F" stroke-width="5"/><path d="M760 255h190m-215 22h180m-205 22h165" stroke="#F8FAFC" stroke-width="5" opacity=".7"/>'+
+              (roster?'<path d="M78 462H1000" stroke="#FF713F" stroke-width="2" opacity=".65"/>'+roster:"")+
+              text(78,570,date,18,"#B9C7D5",750,'letter-spacing="2"')+text(1000,570,"COACHLINK  /  BUILT TO SHOW UP",16,"#FF713F",950,'text-anchor="end" letter-spacing="2"')+'</svg>';
           }
-          return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><path d="M72 166H1008" stroke="#3B82F6" stroke-width="5"/><path d="M72 166h170" stroke="#F8FAFC" stroke-width="5"/>' +
-            '<text x="76" y="112" fill="#DCE8F6" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="24" font-weight="850" letter-spacing="7">COACHLINK <tspan fill="#3B82F6">/</tspan> TRAINING LOG</text>' +
-            '<text x="72" y="330" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="104" font-weight="950" letter-spacing="-5">' + title + '</text>' +
-            '<text x="78" y="420" fill="#AFC0D2" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="25" font-weight="700" letter-spacing="4">' + (data.pt ? "SESSÃO REGISTRADA" : "SESSION LOGGED") + '</text>' +
-            (hasDuration ? '<text x="68" y="875" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="280" font-weight="950" letter-spacing="-14">' + duration + '</text><text x="82" y="966" fill="#3B82F6" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="28" font-weight="850" letter-spacing="7">' + durationLabel + '</text>' : '<text x="78" y="860" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="62" font-weight="900">' + completed + '</text>') +
-            '<path d="M78 1110H1002" stroke="#6B7F95" stroke-width="2" opacity=".65"/>' +
-            '<path d="M78 1110H370" stroke="#3B82F6" stroke-width="8"/>' +
-            '<text x="80" y="1210" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="25" font-weight="850" letter-spacing="5">' + completed + '</text>' +
-            '<text x="80" y="1270" fill="#AFC0D2" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="27" font-weight="600" letter-spacing="2">' + date + '</text>' +
-            '<path d="M78 1715l90-90 90 90m-90-90v170" fill="none" stroke="#3B82F6" stroke-width="9" opacity=".85"/>' +
-            '<text x="1000" y="1800" text-anchor="end" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="25" font-weight="900" letter-spacing="6">COACHLINK</text>' +
-            '<text x="1000" y="1845" text-anchor="end" fill="#AFC0D2" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="17" font-weight="700" letter-spacing="4">YOUR WORK. YOUR STORY.</text></svg>';
+          const rows=names.slice(0,8).map((name,i)=>{
+            const col=i%2, row=Math.floor(i/2), x=80+col*470, y=1160+row*116;
+            return '<path d="M'+x+' '+(y-38)+'h420" stroke="#40546A" stroke-width="2"/>'+text(x,y,("0"+(i+1)).slice(-2),17,"#FF713F",900,'letter-spacing="2"')+text(x+54,y,shorten(name,27),23,"#F8FAFC",800);
+          }).join("");
+          const rosterBlock=names.length?'<path d="M76 1100H1004" stroke="#40546A" stroke-width="2"/>'+text(78,1060,pt?"MOVIMENTOS DA SESSÃO":"SESSION MOVEMENTS",19,"#FF713F",900,'letter-spacing="5"')+rows:"";
+          return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">'+surface("social")+
+            '<path d="M70 120H1010" stroke="#3B82F6" stroke-width="5"/><path d="M70 120H310" stroke="#FF713F" stroke-width="5"/>'+
+            text(76,84,"COACHLINK  /  TRAINING JOURNAL",20,"#DCE8F6",900,'letter-spacing="5"')+
+            text(76,250,title,100,"#F8FAFC",950,'letter-spacing="-5"')+
+            text(80,310,pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE",20,"#AFC0D2",850,'letter-spacing="5"')+
+            (hasDuration?text(64,690,dur,210,"#F8FAFC",950,'letter-spacing="-10"'):"")+
+            text(82,760,pt?"TEMPO DE TREINO":"WORKOUT DURATION",22,"#3B82F6",900,'letter-spacing="6"')+
+            '<path d="M80 830H1000" stroke="#40546A" stroke-width="3"/><path d="M80 830H430" stroke="#FF713F" stroke-width="8"/>'+
+            text(82,910,date,22,"#B9C7D5",800,'letter-spacing="3"')+
+            (names.length?text(82,1010,(pt?"SESSÃO":"SESSION")+"  /  "+(pt?"EXERCÍCIOS":"EXERCISES"),18,"#AFC0D2",850,'letter-spacing="4"'):"")+
+            rosterBlock+
+            '<path d="M78 1740l80-80 80 80m-80-80v145" fill="none" stroke="#FF713F" stroke-width="9"/>'+
+            text(1000,1790,"COACHLINK",28,"#F8FAFC",950,'text-anchor="end" letter-spacing="6"')+
+            text(1000,1840,pt?"SEU TRABALHO. SUA HISTÓRIA.":"YOUR WORK. YOUR STORY.",17,"#AFC0D2",800,'text-anchor="end" letter-spacing="3"')+'</svg>';
         };
-        const createPng = async () => {
-          const svg = svgFor();
-          const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-          const image = new Image();
-          image.decoding = "async";
-          image.src = svgUrl;
+        const createPng=async()=>{
+          await document.fonts.ready;
+          const svg=svgFor(), image=new Image();
+          image.decoding="async"; image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
           await image.decode();
-          const canvas = document.createElement("canvas");
-          canvas.width = style === "social" ? 1080 : 1080;
-          canvas.height = style === "social" ? 1920 : style === "athlete" ? 540 : 300;
-          const context = canvas.getContext("2d");
-          if (!context) throw new Error("Canvas unavailable");
-          context.clearRect(0, 0, canvas.width, canvas.height);
-          context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png"));
+          const canvas=document.createElement("canvas");
+          canvas.width=1080; canvas.height=style==="social"?1920:style==="athlete"?600:300;
+          const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("Canvas unavailable");
+          ctx.clearRect(0,0,canvas.width,canvas.height); ctx.drawImage(image,0,0);
+          return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));
         };
-        const render = async () => {
-          generate.disabled = true;
-          generate.textContent = "${labels.generating}";
-          try {
-            currentBlob = await createPng();
-            if (currentUrl) URL.revokeObjectURL(currentUrl);
-            currentUrl = URL.createObjectURL(currentBlob);
-            preview.src = currentUrl;
-            download.href = currentUrl;
-            download.download = "coachlink-" + style + ".png";
-            status.textContent = "";
-          } catch (error) {
-            status.textContent = String(error.message || error);
-          } finally {
-            generate.disabled = false;
-            generate.textContent = "${labels.generate}";
-          }
+        const render=async()=>{
+          generate.disabled=true; generate.textContent="${labels.generating}";
+          try{
+            blob=await createPng(); if(objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl=URL.createObjectURL(blob); preview.src=objectUrl; download.href=objectUrl;
+            download.download="coachlink-"+style+(background==="surface"?"-surface":"-transparent")+".png"; status.textContent="";
+          }catch(error){status.textContent=String(error.message||error);}
+          finally{generate.disabled=false;generate.textContent="${labels.generate}";}
         };
-        styleButtons.forEach(button => button.addEventListener("click", () => {
-          style = button.dataset.style;
-          styleButtons.forEach(item => {
-            const active = item === button;
-            item.classList.toggle("active", active);
-            item.setAttribute("aria-pressed", String(active));
-          });
-          styleDescription.textContent = descriptions[style];
-          render();
+        styleButtons.forEach(button=>button.addEventListener("click",()=>{
+          style=button.dataset.style; styleButtons.forEach(b=>{const active=b===button;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
+          description.textContent=copy[style]; render();
         }));
-        generate.addEventListener("click", render);
-        document.getElementById("share-sticker").addEventListener("click", async () => {
-          if (!currentBlob) return;
-          const file = new File([currentBlob], "coachlink-" + style + ".png", { type: "image/png" });
-          try {
-            if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-              await navigator.share({ files: [file], title: "CoachLink — Workout" });
-              status.textContent = "";
-              return;
-            }
-          } catch (error) {
-            if (error.name === "AbortError") return;
-            status.textContent = String(error.message || error);
-            return;
-          }
-          download.click();
-          status.textContent = "${pt ? "Este navegador não oferece compartilhamento de arquivos. A imagem foi preparada para salvar." : "This browser does not support file sharing. The image is ready to save."}";
+        bgButtons.forEach(button=>button.addEventListener("click",()=>{
+          background=button.dataset.bg; bgButtons.forEach(b=>{const active=b===button;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));}); render();
+        }));
+        refresh?.addEventListener("click",()=>{if(refresh.dataset.loading)return;refresh.dataset.loading="1";refresh.style.pointerEvents="none";refresh.style.opacity=".7";refresh.textContent=refresh.dataset.loadingLabel;});
+        generate.addEventListener("click",render);
+        document.getElementById("share-sticker").addEventListener("click",async()=>{
+          if(!blob)return; const file=new File([blob],"coachlink-"+style+".png",{type:"image/png"});
+          try{if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({files:[file],title:"CoachLink — Workout"});status.textContent="";return;}}
+          catch(error){if(error.name==="AbortError")return;status.textContent=String(error.message||error);return;}
+          download.click(); status.textContent="${pt?"Este navegador não oferece compartilhamento de arquivos. A imagem foi preparada para salvar.":"This browser does not support file sharing. The image is ready to save."}";
         });
-        render();
+        description.textContent=copy[style]; render();
       })();
     </script>`;
 }

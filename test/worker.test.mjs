@@ -366,10 +366,15 @@ test("sticker renderer keeps the three visual formats distinct and uses only sup
   assert.match(html, /data-style="athlete"/);
   assert.match(html, /data-style="social"/);
   assert.match(html, /viewBox="0 0 1080 1920"/);
-  assert.match(html, /viewBox="0 0 1080 540"/);
+  assert.match(html, /width="1080" height="600" viewBox="0 0 1080 600"/);
   assert.match(html, /57 min/);
-  assert.doesNotMatch(html, /VOLUME|REPETIÇÕES|SÉRIES|RECORD|PR pessoal/i);
+  assert.doesNotMatch(html, /total_reps|total_sets|volume_kg|personal_record|calories/i);
   assert.match(html, /background-image:linear-gradient/);
+  assert.match(html, /data-bg="transparent"/);
+  assert.match(html, /data-bg="surface"/);
+  assert.match(html, /surface\("social"\)/);
+  assert.match(html, /SESSION MOVEMENTS/);
+  assert.match(html, /Bench Press/);
   assert.match(html, /canvas.toBlob/);
 });
 
