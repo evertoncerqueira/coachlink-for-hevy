@@ -746,12 +746,14 @@ export default {
         try{
           const timezone=request.cf?.timezone||"UTC";
           const now=new Date();
-          const dateParts=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+          const dateParts=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(now);
           const part=type=>dateParts.find(item=>item.type===type)?.value;
-          const localDate=new Date(Date.UTC(Number(part("year")),Number(part("month"))-1,Number(part("day"))));
+          const year=Number(part("year")), month=Number(part("month")), day=Number(part("day"));
+          const localDate=new Date(Date.UTC(year,month-1,day));
           const weekday=localDate.getUTCDay();
           localDate.setUTCDate(localDate.getUTCDate()-(weekday===0?6:weekday-1));
-          const weekStart=localDate.getTime();
+          const timezoneOffset=Date.UTC(year,month-1,day,Number(part("hour")),Number(part("minute")),Number(part("second")))-Math.floor(now.getTime()/1000)*1000;
+          const weekStart=localDate.getTime()-timezoneOffset;
           const seen=new Set(); let pageNo=1,pageCount=1,count=0;
           while(pageNo<=pageCount&&pageNo<=30){
             const pageResult=pageNo===1?result:await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:authHeaders});
