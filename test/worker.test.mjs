@@ -378,7 +378,7 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /background-image:linear-gradient/);
   assert.match(html, /data-bg="transparent"/);
   assert.match(html, /data-bg="surface"/);
-  assert.match(html, /stop-opacity=".78"/);
+  assert.match(html, /stop-opacity=".56"/);
   assert.match(html, /SESSION MOVEMENTS/);
   assert.match(html, /canvas.toBlob/);
   assert.match(html, /Bench Press/);
