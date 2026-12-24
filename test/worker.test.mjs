@@ -369,7 +369,10 @@ test("sticker renderer keeps the three visual formats distinct and uses only sup
   assert.match(html, /width="1080" height="600" viewBox="0 0 1080 600"/);
   assert.match(html, /width="1080" height="360" viewBox="0 0 1080 360"/);
   assert.match(html, /57 min/);
-  assert.doesNotMatch(html, /total_reps|total_sets|volume_kg|personal_record|calories/i);
+  assert.match(html, /"exercise_count":1/);
+  assert.match(html, /"set_count":1/);
+  assert.match(html, /"rep_count":10/);
+  assert.match(html, /"volume_kg":800/);
   assert.match(html, /background-image:linear-gradient/);
   assert.match(html, /data-bg="transparent"/);
   assert.match(html, /data-bg="surface"/);
