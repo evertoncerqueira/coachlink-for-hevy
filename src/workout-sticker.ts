@@ -168,7 +168,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               '<path d="M340 112H1004" stroke="#4B91FF" stroke-opacity=".8" stroke-width="2"/>';
             const statCard=(x,y,value,name,accent=false)=>value===null||value===undefined||value===""?"":'<g>'+
               '<path d="M'+x+' '+(y-28)+'h42" stroke="'+(accent?"#FF7548":"#F8FAFC")+'" stroke-width="5"/>'+
-              text(x,y+34,value,58,accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-2"')+
+              text(x,y+34,value,(String(value).length>7?43:58),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-2"')+
               label(x,y+66,name)+'</g>';
             const durationParts=dur?text(72,378,dur,142,"#FF7548",950,'letter-spacing="-7"')+label(82,420,pt?"DURAÇÃO DA SESSÃO":"SESSION DURATION"):"";
             const dateLine=date?text(82,604,date,18,"#A9BACD",800,'letter-spacing="2"'):"";
