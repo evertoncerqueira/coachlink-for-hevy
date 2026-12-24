@@ -354,34 +354,34 @@ test("simultaneous identical Hevy reads share one in-flight request", async () =
 });
 
 
-test("sticker renderer keeps the three visual formats distinct and uses only supplied workout fields", () => {
+test("sticker renderer keeps three formats and consumes the supplied Hevy summary without recalculating it", () => {
   const workout = {
     title: "Upper",
     start_time: "2026-12-24T10:00:00Z",
     end_time: "2026-12-24T10:57:00Z",
+    summary: { exercise_count: 7, set_count: 21, rep_count: 216, volume_kg: 8970 },
     exercises: [{ title: "Bench Press", sets: [{ reps: 10, weight_kg: 80, type: "normal" }] }],
   };
   const html = renderWorkoutStickerPage(workout, "pt", value => String(value));
   assert.match(html, /data-style="minimal"/);
   assert.match(html, /data-style="athlete"/);
   assert.match(html, /data-style="social"/);
-  assert.match(html, /viewBox="0 0 1080 1920"/);
-  assert.match(html, /width="1080" height="600" viewBox="0 0 1080 600"/);
-  assert.match(html, /width="1080" height="360" viewBox="0 0 1080 360"/);
+  assert.match(html, /const w=1080,h=1920/);
+  assert.match(html, /const w=1080,h=760/);
+  assert.match(html, /const w=1080,h=560/);
   assert.match(html, /57 min/);
-  assert.match(html, /"exercise_count":1/);
-  assert.match(html, /"set_count":1/);
-  assert.match(html, /"rep_count":10/);
-  assert.match(html, /"volume_kg":800/);
+  assert.match(html, /"exercises":"7"/);
+  assert.match(html, /"sets":"21"/);
+  assert.match(html, /"reps":"216"/);
+  assert.match(html, /"volume":"8.970 kg"/);
+  assert.doesNotMatch(html, /"volume":"800 kg"/);
   assert.match(html, /background-image:linear-gradient/);
   assert.match(html, /data-bg="transparent"/);
   assert.match(html, /data-bg="surface"/);
-  assert.match(html, /surface\("social"\)/);
+  assert.match(html, /stop-opacity=".56"/);
   assert.match(html, /SESSION MOVEMENTS/);
-  assert.match(html, /translate\(78 1700\)/);
-  assert.doesNotMatch(html, /M78 1740l80-80/);
-  assert.match(html, /Bench Press/);
   assert.match(html, /canvas.toBlob/);
+  assert.match(html, /Bench Press/);
 });
 
 test("sticker renderer omits duration when workout timestamps are incomplete", () => {

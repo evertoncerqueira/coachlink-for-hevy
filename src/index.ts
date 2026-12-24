@@ -735,11 +735,13 @@ export default {
         const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=1&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
         const workouts=(result.workouts||[]).slice().sort((a,b)=>(Date.parse(b.start_time)||0)-(Date.parse(a.start_time)||0));
         let workout=workouts[0]||null;
-        if(workout && (!Array.isArray(workout.exercises)||!workout.exercises.length) && workout.id){
+        const summaryFields=["exercise_count","set_count","rep_count","volume_kg"];
+        const hasSummary=workout?.summary && summaryFields.every(key=>workout.summary[key]!==undefined && workout.summary[key]!==null && Number.isFinite(Number(workout.summary[key])));
+        if(workout && ((!Array.isArray(workout.exercises)||!workout.exercises.length)||!hasSummary) && workout.id){
           try{
             const detail=await hevyRequest(`${c.apiBase}/v1/workouts/${encodeURIComponent(workout.id)}`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
             workout=detail.workout||detail||workout;
-          }catch{/* list response remains usable when detail endpoint is unavailable */}
+          }catch{/* list response remains usable when workout detail is unavailable */}
         }
         if(!workout) return respond(page(lang,`<section class="hero"><h2>${lang==="pt"?"Nenhum treino encontrado":"No workouts found"}</h2><p>${lang==="pt"?"Registre um treino no Hevy para criar seu sticker.":"Log a workout in Hevy to create your sticker."}</p><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></section>`));
         return respond(page(lang,renderWorkoutStickerPage(workout,lang,esc)));
