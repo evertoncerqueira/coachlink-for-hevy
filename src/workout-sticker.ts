@@ -84,7 +84,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
     '<a class="btn secondary" id="download-sticker" download="coachlink-workout.png">', labels.download, '</a></div>',
     '<p class="small" id="sticker-status" aria-live="polite"></p></section>',
     '<script id="sticker-data" type="application/json">', payload, '</script>',
-    '<style>
+    `<style>
       :root{--sticker-ink:#f8fafc;--sticker-muted:#a9bacd;--sticker-blue:#4b91ff;--sticker-orange:#ff7548;--sticker-line:rgba(178,202,230,.22);--sticker-radius:22px}
       .sticker-workspace{overflow:hidden}
       .sticker-style-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 12px}
@@ -100,8 +100,8 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
       #sticker-preview{display:block;width:auto;height:auto;max-width:100%;max-height:min(76vh,820px);object-fit:contain}
       #sticker-actions{display:flex}#download-sticker{display:inline-flex;align-items:center;justify-content:center}
       @media(max-width:520px){.sticker-preview-wrap{min-height:260px;padding:10px}.sticker-style{font-size:12px;padding:8px 4px}#sticker-preview{max-height:68vh}.sticker-options{gap:8px}}
-    </style>',
-    '<script>
+    </style>`,
+    `<script>
       (() => {
         const data=JSON.parse(document.getElementById("sticker-data").textContent);
         const preview=document.getElementById("sticker-preview"), generate=document.getElementById("generate-sticker");
@@ -233,6 +233,6 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
         });
         description.textContent=copy[style];render();
       })();
-    </script>'
+    </script>`
   ].join("");
 }
