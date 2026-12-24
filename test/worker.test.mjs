@@ -415,7 +415,6 @@ test("sticker renderer keeps the three modes and displays the supplied Hevy summ
   assert.ok(inlineScript, "sticker runtime script should be present");
   assert.doesNotThrow(() => new vm.Script(inlineScript), "sticker runtime script must parse before the browser runs it");
 });
-});
 
 test("sticker renderer derives missing metrics from logged Hevy sets", () => {
   const workout = {
