@@ -408,6 +408,13 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /Number\.isFinite\(calorieValue\)&&calorieValue>0/);
   assert.match(html, /CALORIAS GASTAS/);
   assert.match(html, /stroke="#FF7548" stroke-width="3"/);
+  assert.match(html, /const metricIcon=\(kind,x,y\)/);
+  assert.match(html, /metricIcon\("time",82,392\)/);
+  assert.match(html, /statCard\(620,214,m\.exercises,statLabels\[0\],"exercise"\)/);
+  assert.match(html, /statCard\(810,214,m\.sets,statLabels\[1\],"sets"\)/);
+  assert.match(html, /statCard\(620,402,m\.reps,statLabels\[2\],"reps",true\)/);
+  assert.match(html, /statCard\(800,402,m\.volume,statLabels\[3\],"volume"\)/);
+  assert.doesNotMatch(html, /const dateLine=/);
   assert.match(html, /const w=1080,h=1920/);
   assert.match(html, /const w=1080,h=760/);
   assert.match(html, /const w=1080,h=590/);

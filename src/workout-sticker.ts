@@ -196,16 +196,25 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               '<path d="M570 150V612" stroke="#91a9c4" stroke-opacity=".15"/>'+
               '<path d="M86 112H340" stroke="#FF7548" stroke-width="5"/>'+
               '<path d="M340 112H994" stroke="#4B91FF" stroke-opacity=".8" stroke-width="2"/>';
-            const statCard=(x,y,value,name,accent=false)=>value===null||value===undefined||value===""?"":'<g>'+
-              '<path d="M'+x+' '+(y-28)+'h42" stroke="'+(accent?"#FF7548":"#F8FAFC")+'" stroke-width="5"/>'+
+            const metricIcon=(kind,x,y)=>{
+              const paths={
+                time:'<circle cx="14" cy="15" r="10"/><path d="M14 9v6l4 3M11 2h6M14 2v3"/>',
+                exercise:'<path d="M3 10v8M7 7v14M21 7v14M25 10v8M7 14h14"/>',
+                sets:'<path d="M5 6h18M5 14h18M5 22h18M9 3v6M17 11v6M13 19v6"/>',
+                reps:'<path d="M5 9a10 10 0 0 1 17-3l2 2M24 8V3M24 8h-5M23 19a10 10 0 0 1-17 3l-2-2M4 20v5M4 20h5"/>',
+                volume:'<path d="M4 24V14h5v10M12 24V7h5v17M20 24V3h5v21"/>'
+              };
+              return '<g transform="translate('+x+' '+y+')" fill="none" stroke="#FF7548" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</g>';
+            };
+            const statCard=(x,y,value,name,kind,accent=false)=>value===null||value===undefined||value===""?"":'<g>'+
+              metricIcon(kind,x,y-22)+
               text(x,y+34,value,(String(value).length>7?39:58),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-2" style="font-variant-numeric:tabular-nums"')+
               label(x,y+66,name)+'</g>';
             const durationMatch=String(dur||"").match(/^(\\d+)(.*)$/);
             const durationMarkup=durationMatch
               ? text(72,378,durationMatch[1],142,"#FF7548",950,'letter-spacing="-7" style="font-variant-numeric:tabular-nums"')+text(72+String(durationMatch[1]).length*75,378,durationMatch[2],92,"#F8FAFC",850,'letter-spacing="-3" style="font-variant-numeric:tabular-nums"')
               : (dur?text(72,378,dur,142,"#FF7548",950,'letter-spacing="-7" style="font-variant-numeric:tabular-nums"'):"");
-            const durationParts=dur?durationMarkup+label(82,420,pt?"DURAÇÃO DA SESSÃO":"SESSION DURATION"):"";
-            const dateLine=date?text(82,604,date,18,"#A9BACD",800,'letter-spacing="2"'):"";
+            const durationParts=dur?durationMarkup+metricIcon("time",82,392)+label(118,420,pt?"DURAÇÃO DA SESSÃO":"SESSION DURATION"):"";
             const calorieValue=Number(athleteCalories);
             const calorieMarkup=Number.isFinite(calorieValue)&&calorieValue>0
               ? '<g><path d="M90 520c-8 10-7 21 2 25 11 5 22-6 15-17-2-3-5-6-5-11-5 4-7 8-7 12-3-2-4-5-5-9Z" fill="none" stroke="#FF7548" stroke-width="3" stroke-linejoin="round"/><text x="126" y="540" fill="#F8FAFC" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="34" font-weight="900" style="font-variant-numeric:tabular-nums">'+escapeXml(new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(calorieValue))+' kcal</text><text x="126" y="565" fill="#B8C7D8" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="15" font-weight="800" letter-spacing="2">'+(pt?"CALORIAS GASTAS":"CALORIES BURNED")+'</text></g>' : "";
@@ -216,13 +225,12 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               durationParts+
               '<path d="M78 474H520" stroke="#FF7548" stroke-opacity=".8" stroke-width="2"/>'+
               '<path d="M78 488H360" stroke="#4B91FF" stroke-opacity=".8" stroke-width="2"/>'+
-              statCard(620,214,m.exercises,statLabels[0])+
-              statCard(810,214,m.sets,statLabels[1])+
-              statCard(620,402,m.reps,statLabels[2],true)+
-              statCard(800,402,m.volume,statLabels[3])+calorieMarkup+
+              statCard(620,214,m.exercises,statLabels[0],"exercise")+
+              statCard(810,214,m.sets,statLabels[1],"sets")+
+              statCard(620,402,m.reps,statLabels[2],"reps",true)+
+              statCard(800,402,m.volume,statLabels[3],"volume")+calorieMarkup+
               '<path d="M620 492H990" stroke="#91a9c4" stroke-opacity=".18"/>'+
               text(626,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  ")||(pt?"SESSÃO REGISTRADA":"SESSION LOGGED"),15,"#A9BACD",850,'letter-spacing="1"')+
-              dateLine+
               text(990,604,"COACHLINK",18,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
           }
           const w=1080,h=1920, statY=1000;
