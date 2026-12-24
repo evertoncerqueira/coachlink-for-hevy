@@ -77,7 +77,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
         const line=(x1,y1,x2,y2,fill,width,opacity=1)=>'<path d="M'+x1+' '+y1+'H'+x2+'" stroke="'+fill+'" stroke-width="'+width+'" opacity="'+opacity+'"/>';
         const surface=(kind)=> {
           if(background!=="surface") return "";
-          if(kind==="minimal") return '<rect x="28" y="30" width="1024" height="240" rx="28" fill="#0B1420" fill-opacity=".88" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="2"/>';
+          if(kind==="minimal") return '<rect x="24" y="24" width="1032" height="312" rx="24" fill="#0B1420" fill-opacity=".9" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="2"/>';
           if(kind==="athlete") return '<path d="M45 62L980 24 1035 500 95 560 22 470Z" fill="#0B1420" fill-opacity=".94"/>';
           return '<path d="M40 38H1040V1880H40Z" fill="#0B1420" fill-opacity=".94"/>';
         };
@@ -85,24 +85,23 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           const title=xml(shorten(data.title,style==="social"?22:28)), date=xml((data.date||"").toUpperCase()), dur=xml(data.duration);
           const hasDuration=!!data.duration, names=data.exercises||[];
           if(style==="minimal"){
-            return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="300" viewBox="0 0 1080 300">'+surface("minimal")+
-              '<circle cx="50" cy="82" r="9" fill="#3B82F6"/>'+text(82,100,title,58,"#F8FAFC",850,'letter-spacing="-2"')+
-              (hasDuration?text(82,184,dur,54,"#F8FAFC",850,'letter-spacing="-1"'):"")+
-              text(84,224,hasDuration?(pt?"TEMPO DE TREINO":"WORKOUT DURATION"):(pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE"),17,"#AFC0D2",800,'letter-spacing="3"')+
-              text(84,270,date,18,"#9AABBE",700,'letter-spacing="1"')+text(1000,270,"COACHLINK",17,"#B8C7D8",850,'text-anchor="end" letter-spacing="3"')+'</svg>';
+            return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="360" viewBox="0 0 1080 360">'+surface("minimal")+
+              '<circle cx="78" cy="104" r="8" fill="#3B82F6"/>'+text(108,124,title,62,"#F8FAFC",850,'letter-spacing="-2"')+
+              (hasDuration?text(108,226,dur,58,"#F8FAFC",850,'letter-spacing="-1"'):"")+
+              text(110,266,hasDuration?(pt?"TEMPO DE TREINO":"WORKOUT DURATION"):(pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE"),17,"#AFC0D2",800,'letter-spacing="3"')+
+              text(108,318,date,18,"#9AABBE",700,'letter-spacing="1"')+text(972,318,"COACHLINK",17,"#B8C7D8",850,'text-anchor="end" letter-spacing="3"')+'</svg>';
           }
           if(style==="athlete"){
-            const roster=names.slice(0,2).map((name,i)=>text(92,424+i*34,shorten(name,30).toUpperCase(),19,"#D7E1EC",800,'letter-spacing="1"')).join("");
             return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">'+surface("athlete")+
-              '<path d="M28 82L1000 28 1040 78 100 132Z" fill="#FF713F"/><path d="M58 90L968 42" stroke="#F8FAFC" stroke-width="3" opacity=".8"/>'+
-              text(76,82,"CL / TRAINING UNIT",20,"#0B1420",950,'letter-spacing="5"')+
-              '<path d="M800 135l150 0-42 42H758Z" fill="#FF713F"/>'+text(872,164,"SESSION",17,"#0B1420",950,'text-anchor="middle" letter-spacing="2"')+
-              text(76,260,title,76,"#F8FAFC",950,'font-style="italic" letter-spacing="-3"')+
-              (hasDuration?text(70,390,dur,112,"#FF713F",950,'font-style="italic" letter-spacing="-6"'):"")+
-              text(78,430,pt?"TEMPO EM MOVIMENTO":"TIME IN MOTION",16,"#F8FAFC",850,'letter-spacing="4"')+
-              '<path d="M720 230l250 0-70 70H650Z" fill="none" stroke="#FF713F" stroke-width="5"/><path d="M760 255h190m-215 22h180m-205 22h165" stroke="#F8FAFC" stroke-width="5" opacity=".7"/>'+
-              (roster?'<path d="M78 462H1000" stroke="#FF713F" stroke-width="2" opacity=".65"/>'+roster:"")+
-              text(78,570,date,18,"#B9C7D5",750,'letter-spacing="2"')+text(1000,570,"COACHLINK  /  BUILT TO SHOW UP",16,"#FF713F",950,'text-anchor="end" letter-spacing="2"')+'</svg>';
+              text(76,66,"COACHLINK  /  TRAINING DIVISION",18,"#B9C7D5",950,'letter-spacing="4"')+
+              '<path d="M28 102L1000 48 1040 98 100 152Z" fill="#FF713F"/><path d="M58 110L968 62" stroke="#F8FAFC" stroke-width="3" opacity=".8"/>'+
+              '<path d="M76 194h92m-112 18h92" stroke="#FF713F" stroke-width="7"/>'+
+              text(76,292,title,78,"#F8FAFC",950,'font-style="italic" letter-spacing="-3"')+
+              (hasDuration?text(70,420,dur,116,"#FF713F",950,'font-style="italic" letter-spacing="-6"'):"")+
+              text(78,460,pt?"TEMPO DE TREINO":"WORKOUT TIME",16,"#F8FAFC",850,'letter-spacing="4"')+
+              '<path d="M720 232l250 0-70 70H650Z" fill="none" stroke="#FF713F" stroke-width="5"/><path d="M760 255h190m-215 22h180m-205 22h165" stroke="#F8FAFC" stroke-width="5" opacity=".7"/>'+
+              '<path d="M78 500h922" stroke="#FF713F" stroke-width="2" opacity=".7"/>'+
+              text(78,552,date,18,"#B9C7D5",750,'letter-spacing="2"')+text(1000,552,"COACHLINK  /  BUILT TO SHOW UP",16,"#FF713F",950,'text-anchor="end" letter-spacing="2"')+'</svg>';
           }
           const rows=names.slice(0,8).map((name,i)=>{
             const col=i%2, row=Math.floor(i/2), x=80+col*470, y=1160+row*116;
@@ -120,7 +119,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             text(82,910,date,22,"#B9C7D5",800,'letter-spacing="3"')+
             (names.length?text(82,1010,(pt?"SESSÃO":"SESSION")+"  /  "+(pt?"EXERCÍCIOS":"EXERCISES"),18,"#AFC0D2",850,'letter-spacing="4"'):"")+
             rosterBlock+
-            '<path d="M78 1740l80-80 80 80m-80-80v145" fill="none" stroke="#FF713F" stroke-width="9"/>'+
+            '<g transform="translate(78 1695)" fill="none" stroke="#FF713F" stroke-width="12" stroke-linecap="square" stroke-linejoin="round"><path d="M22 0v76m-22-56v36m0-18h22m0-18h-22m44 0v36m0-18h22m-22-18h22"/></g>'+
             text(1000,1790,"COACHLINK",28,"#F8FAFC",950,'text-anchor="end" letter-spacing="6"')+
             text(1000,1840,pt?"SEU TRABALHO. SUA HISTÓRIA.":"YOUR WORK. YOUR STORY.",17,"#AFC0D2",800,'text-anchor="end" letter-spacing="3"')+'</svg>';
         };
@@ -130,7 +129,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           image.decoding="async"; image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
           await image.decode();
           const canvas=document.createElement("canvas");
-          canvas.width=1080; canvas.height=style==="social"?1920:style==="athlete"?600:300;
+          canvas.width=1080; canvas.height=style==="social"?1920:style==="athlete"?600:360;
           const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("Canvas unavailable");
           ctx.clearRect(0,0,canvas.width,canvas.height); ctx.drawImage(image,0,0);
           return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));
