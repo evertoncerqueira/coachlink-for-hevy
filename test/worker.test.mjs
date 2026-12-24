@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import worker, { parseCoachText, buildPreview, buildRoutinePayload, guessExerciseMeta, ensureFresh, hevyRequest } from "../src/index.ts";
+import { renderWorkoutStickerPage } from "../src/workout-sticker.ts";
 
 const ENV = { COACHLINK_MOCK_MODE: "1", COACHLINK_SESSION_SECRET: "test-only", HEVY_CLIENT_SECRET: "test-client-secret" };
 const req = (path, init) => worker.fetch(new Request("https://coachlink.evertonlima.net" + path, init), ENV);
@@ -350,4 +351,30 @@ test("simultaneous identical Hevy reads share one in-flight request", async () =
     assert.equal(b.workouts[0].id, "coalesced");
     assert.equal(c.workouts[0].id, "coalesced");
   } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("sticker renderer keeps the three visual formats distinct and uses only supplied workout fields", () => {
+  const workout = {
+    title: "Upper",
+    start_time: "2026-12-24T10:00:00Z",
+    end_time: "2026-12-24T10:57:00Z",
+    exercises: [{ title: "Bench Press", sets: [{ reps: 10, weight_kg: 80, type: "normal" }] }],
+  };
+  const html = renderWorkoutStickerPage(workout, "pt", value => String(value));
+  assert.match(html, /data-style="minimal"/);
+  assert.match(html, /data-style="athlete"/);
+  assert.match(html, /data-style="social"/);
+  assert.match(html, /viewBox="0 0 1080 1920"/);
+  assert.match(html, /viewBox="0 0 1080 540"/);
+  assert.match(html, /57 min/);
+  assert.doesNotMatch(html, /VOLUME|REPETIÇÕES|SÉRIES|RECORD|PR pessoal/i);
+  assert.match(html, /background-image:linear-gradient/);
+  assert.match(html, /canvas.toBlob/);
+});
+
+test("sticker renderer omits duration when workout timestamps are incomplete", () => {
+  const html = renderWorkoutStickerPage({ title: "Upper", start_time: "2026-12-24T10:00:00Z" }, "pt", value => String(value));
+  assert.doesNotMatch(html, /57 min/);
+  assert.match(html, /COACHLINK/);
 });
