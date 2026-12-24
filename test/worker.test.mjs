@@ -79,6 +79,42 @@ test("preview -> approve dry-run in mock mode", async () => {
   assert.match(await approve.text(), /Dry-run/);
 });
 
+test("PWA manifest and social metadata are localized without changing the app icon", async () => {
+  const home = await req("/");
+  const html = await home.text();
+  assert.match(html, /name='color-scheme' content='dark'/);
+  assert.match(html, /name='apple-mobile-web-app-title' content='CoachLink'/);
+  assert.match(html, /name='mobile-web-app-capable' content='yes'/);
+  assert.match(html, /property='og:type' content='website'/);
+  assert.match(html, /property='og:site_name' content='CoachLink for Hevy'/);
+  assert.match(html, /name='twitter:card' content='summary'/);
+  assert.match(html, /Bring your coach’s workouts into Hevy/);
+
+  const manifestResponse = await req("/manifest.webmanifest");
+  assert.equal(manifestResponse.status, 200);
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.name, "CoachLink for Hevy");
+  assert.equal(manifest.short_name, "CoachLink");
+  assert.equal(manifest.lang, "en");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.orientation, "portrait");
+  assert.ok(manifest.categories.includes("fitness"));
+  assert.deepEqual(manifest.icons.map(icon => icon.src), ["/icon.svg", "/apple-touch-icon.png"]);
+
+  const switched = await req("/language?lang=pt");
+  const cookie = switched.headers.get("Set-Cookie").split(";")[0];
+  const ptHome = await req("/", { headers: { Cookie: cookie } });
+  const ptHtml = await ptHome.text();
+  assert.match(ptHtml, /<html lang='pt-BR'/);
+  assert.match(ptHtml, /Conecte os treinos do seu coach ao Hevy/);
+  assert.match(ptHtml, /property='og:title' content='CoachLink — treinos do seu coach no Hevy'/);
+
+  const ptManifestResponse = await req("/manifest.webmanifest", { headers: { Cookie: cookie } });
+  const ptManifest = await ptManifestResponse.json();
+  assert.equal(ptManifest.lang, "pt-BR");
+  assert.match(ptManifest.description, /Conecte os treinos do seu coach ao Hevy/);
+});
+
 test("privacy policy is public in both languages and linked from the footer", async () => {
   const home = await req("/");
   const homeHtml = await home.text();
