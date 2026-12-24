@@ -454,3 +454,31 @@ test("sticker renderer omits duration when workout timestamps are incomplete", (
   assert.doesNotMatch(html, /57 min/);
   assert.match(html, /COACHLINK/);
 });
+
+
+test("sticker counters are optional and included in the shared render payload", () => {
+  const workout = {
+    title: "Upper",
+    start_time: "2026-12-24T10:00:00Z",
+    end_time: "2026-12-24T10:57:00Z",
+    stickerCounters: { weekly: 3, lifetime: 34 },
+    exercises: [{ title: "Bench Press", sets: [{ reps: 10, weight_kg: 80, type: "normal" }] }],
+  };
+  const html = renderWorkoutStickerPage(workout, "pt", value => String(value));
+  assert.match(html, /"counters":\{"weekly":3,"lifetime":34\}/);
+  assert.match(html, /TREINO DA SEMANA/);
+  assert.match(html, /º TREINO/);
+  assert.match(html, /WORKOUT #/);
+  assert.match(html, /WEEK /);
+  assert.doesNotThrow(() => new vm.Script(html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1] || ""));
+});
+
+test("sticker counters remain safely omitted when Hevy counter reads are unavailable", () => {
+  const workout = {
+    title: "Upper",
+    start_time: "2026-12-24T10:00:00Z",
+    end_time: "2026-12-24T10:57:00Z",
+  };
+  const html = renderWorkoutStickerPage(workout, "pt", value => String(value));
+  assert.match(html, /"counters":\{"weekly":null,"lifetime":null\}/);
+});
