@@ -735,6 +735,41 @@ export default {
         const result=await hevyRequest(`${c.apiBase}/v1/workouts?page=1&pageSize=10`,{headers:{Authorization:`Bearer ${session.tokens.access_token}`,"X-CoachLink-Refresh":q.get("refresh")==="1"?"1":"0"}});
         const workouts=(result.workouts||[]).slice().sort((a,b)=>(Date.parse(b.start_time)||0)-(Date.parse(a.start_time)||0));
         let workout=workouts[0]||null;
+        // Counters are optional enrichment: never block sticker generation if Hevy rejects either read.
+        const authHeaders={Authorization:`Bearer ${session.tokens.access_token}`};
+        let lifetimeWorkoutCount=null, weeklyWorkoutCount=null;
+        try{
+          const countResult=await hevyRequest(`${c.apiBase}/v1/workouts/count`,{headers:authHeaders});
+          const count=Number(countResult?.workout_count);
+          if(Number.isInteger(count)&&count>=0) lifetimeWorkoutCount=count;
+        }catch{/* counter is intentionally omitted when unavailable */}
+        try{
+          const timezone=request.cf?.timezone||"UTC";
+          const now=new Date();
+          const dateParts=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(now);
+          const part=type=>dateParts.find(item=>item.type===type)?.value;
+          const year=Number(part("year")), month=Number(part("month")), day=Number(part("day"));
+          const localDate=new Date(Date.UTC(year,month-1,day));
+          const weekday=localDate.getUTCDay();
+          localDate.setUTCDate(localDate.getUTCDate()-(weekday===0?6:weekday-1));
+          const timezoneOffset=Date.UTC(year,month-1,day,Number(part("hour")),Number(part("minute")),Number(part("second")))-Math.floor(now.getTime()/1000)*1000;
+          const weekStart=localDate.getTime()-timezoneOffset;
+          const seen=new Set(); let pageNo=1,pageCount=1,count=0;
+          while(pageNo<=pageCount&&pageNo<=30){
+            const pageResult=pageNo===1?result:await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:authHeaders});
+            const batch=pageResult.workouts||[]; pageCount=Number(pageResult.page_count)||pageNo;
+            for(const item of batch){
+              if(!item?.id||seen.has(String(item.id))) continue;
+              seen.add(String(item.id));
+              const timestamp=Date.parse(item.start_time);
+              if(Number.isFinite(timestamp)&&timestamp>=weekStart&&timestamp<weekStart+7*86400000) count++;
+            }
+            const oldest=batch.reduce((min,item)=>Math.min(min,Date.parse(item.start_time)||Infinity),Infinity);
+            if(!batch.length||oldest<weekStart) break;
+            pageNo++;
+          }
+          weeklyWorkoutCount=count;
+        }catch{/* weekly counter is intentionally omitted when history is unavailable */}
         const summaryFields=["exercise_count","set_count","rep_count","volume_kg"];
         const hasSummary=workout?.summary && summaryFields.every(key=>workout.summary[key]!==undefined && workout.summary[key]!==null && Number.isFinite(Number(workout.summary[key])));
         if(workout && ((!Array.isArray(workout.exercises)||!workout.exercises.length)||!hasSummary) && workout.id){
@@ -750,7 +785,7 @@ export default {
           }catch{/* list response remains usable when workout detail is unavailable */}
         }
         if(!workout) return respond(page(lang,`<section class="hero"><h2>${lang==="pt"?"Nenhum treino encontrado":"No workouts found"}</h2><p>${lang==="pt"?"Registre um treino no Hevy para criar seu sticker.":"Log a workout in Hevy to create your sticker."}</p><a class="btn secondary" href="/">${esc(t(lang,"home"))}</a></section>`));
-        return respond(page(lang,renderWorkoutStickerPage(workout,lang,esc)));
+        return respond(page(lang,renderWorkoutStickerPage({...workout,stickerCounters:{weekly:weeklyWorkoutCount,lifetime:lifetimeWorkoutCount}},lang,esc)));
       }
       if(url.pathname==="/report"&&request.method==="GET"){
         const days=[7,15,30].includes(Number(q.get("days"))) ? Number(q.get("days")) : 7;
