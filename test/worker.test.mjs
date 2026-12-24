@@ -378,7 +378,7 @@ test("sticker renderer keeps the three visual formats distinct and uses only sup
   assert.match(html, /data-bg="surface"/);
   assert.match(html, /surface\("social"\)/);
   assert.match(html, /SESSION MOVEMENTS/);
-  assert.match(html, /translate\\(78 1700\\)/);
+  assert.match(html, /translate\(78 1700\)/);
   assert.doesNotMatch(html, /M78 1740l80-80/);
   assert.match(html, /Bench Press/);
   assert.match(html, /canvas.toBlob/);
