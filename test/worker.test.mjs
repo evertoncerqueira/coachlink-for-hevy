@@ -405,7 +405,7 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /data-style="social"/);
   assert.match(html, /const w=1080,h=1920/);
   assert.match(html, /const w=1080,h=760/);
-  assert.match(html, /const w=1080,h=560/);
+  assert.match(html, /const w=1080,h=590/);
   assert.match(html, /57 min/);
   assert.match(html, /"exercises":"7"/);
   assert.match(html, /"sets":"21"/);
@@ -419,7 +419,7 @@ test("sticker renderer keeps three formats and consumes the supplied Hevy summar
   assert.match(html, /SESSION MOVEMENTS/);
   assert.match(html, /COACHLINK  \/  ATHLETE/);
   assert.match(html, /SESSION LOGGED/);
-  assert.match(html, /statCard\(830,402,m.volume/);
+  assert.match(html, /statCard\(810,402,m.volume/);
   assert.match(html, /value===null\|\|value===undefined\|\|value===""\?"":/);
   assert.match(html, /canvas.toBlob/);
   assert.match(html, /Bench Press/);
