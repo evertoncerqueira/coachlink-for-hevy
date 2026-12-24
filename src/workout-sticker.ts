@@ -148,6 +148,14 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           social:"Social: complete vertical workout recap, ready for Stories."
         };
         let style="social", background="transparent", blob=null, objectUrl=null, renderVersion=0, athleteCalories=null;
+        const athleteFooterPhrases=["training done.","work done","another one logged.","done for today.","session complete.","kept moving.","part of the routine."];
+        let previousAthleteFooterPhrase=null;
+        const pickAthleteFooterPhrase=()=>{
+          const options=athleteFooterPhrases.filter(phrase=>phrase!==previousAthleteFooterPhrase);
+          const phrase=options[Math.floor(Math.random()*options.length)];
+          previousAthleteFooterPhrase=phrase;
+          return phrase;
+        };
         const escapeXml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[ch]));
         const defs='<defs><linearGradient id="surfaceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#182b40" stop-opacity=".56"/><stop offset="1" stop-color="#07111d" stop-opacity=".42"/></linearGradient><filter id="textShadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="blur"/><feOffset dy="1.5" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".58"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
         const text=(x,y,value,size,fill="#F8FAFC",weight=800,extra="")=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="'+size+'" font-weight="'+weight+'" filter="url(#textShadow)" '+extra+'>'+escapeXml(value)+'</text>';
@@ -191,6 +199,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           }
           if(style==="athlete"){
             const w=1080,h=760;
+            const footerPhrase=pickAthleteFooterPhrase();
             const panel='<rect x="64" y="112" width="952" height="548" rx="22" fill="#07111d" fill-opacity=".28" stroke="#9eb6d0" stroke-opacity=".18" stroke-width="1"/>'+
               '<path d="M86 136H994M86 636H994" stroke="#91a9c4" stroke-opacity=".14"/>'+
               '<path d="M570 150V612" stroke="#91a9c4" stroke-opacity=".15"/>'+
@@ -231,6 +240,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               statCard(800,402,m.volume,statLabels[3],"volume")+calorieMarkup+
               '<path d="M620 492H990" stroke="#91a9c4" stroke-opacity=".18"/>'+
               text(626,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  ")||(pt?"SESSÃO REGISTRADA":"SESSION LOGGED"),15,"#A9BACD",850,'letter-spacing="1"')+
+              '<text x="626" y="604" fill="#A9BACD" opacity=".72" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="14" font-weight="750" letter-spacing="1.5">'+escapeXml(footerPhrase)+'</text>'+
               text(990,604,"COACHLINK",18,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
           }
           const w=1080,h=1920, statY=1000;
