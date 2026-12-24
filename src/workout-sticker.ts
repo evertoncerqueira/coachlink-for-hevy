@@ -136,7 +136,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           visible.forEach((name,index)=>{
             const y=startY+42+index*rowGap;
             out+=text(82,y,String(index+1).padStart(2,"0"),17,"#FF7548",900,'letter-spacing="1"');
-            out+=text(132,y,name,fontSize,"#F8FAFC",750,name.length>58?"textLength=\"850\" lengthAdjust=\"spacingAndGlyphs\"":"");
+            out+=text(132,y,name,fontSize,"#F8FAFC",750,name.length>58?"textLength=\'850\' lengthAdjust=\'spacingAndGlyphs\'":"");
             out+=rule(130,y+15,1000,y+15,"rgba(169,194,222,.16)",1);
           });
           if(names.length>maxItems){
