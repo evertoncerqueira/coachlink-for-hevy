@@ -94,7 +94,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
     '<button type="button" class="sticker-style" data-style="minimal" aria-pressed="false">Minimal</button>',
     '<button type="button" class="sticker-style" data-style="athlete" aria-pressed="false">Athlete</button>',
     '<button type="button" class="sticker-style active" data-style="social" aria-pressed="true">Social</button></div>',
-    '<div class="athlete-calories-control" id="athlete-calories-control" hidden><label for="athlete-calories-input">' + (pt ? 'Calorias gastas (opcional)' : 'Calories burned (optional)') + '</label><input id="athlete-calories-input" type="number" min="1" step="1" inputmode="numeric" placeholder="' + (pt ? 'Ex.: 315 kcal' : 'e.g. 315 kcal') + '" aria-describedby="athlete-calories-help"><span id="athlete-calories-help" class="small">' + (pt ? 'Aparece somente no Athlete.' : 'Shown only in Athlete.') + '</span></div>',
+    '<div class="athlete-calories-control visible" id="athlete-calories-control"><label for="athlete-calories-input">' + (pt ? 'Calorias gastas (opcional)' : 'Calories burned (optional)') + '</label><input id="athlete-calories-input" type="number" min="1" step="1" inputmode="numeric" placeholder="' + (pt ? 'Ex.: 315 kcal' : 'e.g. 315 kcal') + '" aria-describedby="athlete-calories-help"><span id="athlete-calories-help" class="small">' + (pt ? 'Aparece em qualquer estilo.' : 'Shown in every style.') + '</span></div>',
     '<div class="sticker-options"><span class="sticker-option-label">', labels.bg, '</span><div class="sticker-background-picker" role="group" aria-label="', labels.bg, '">',
     '<button type="button" class="sticker-bg active" data-bg="transparent" aria-pressed="true">', labels.transparent, '</button>',
     '<button type="button" class="sticker-bg" data-bg="surface" aria-pressed="false">', labels.surface, '</button></div></div>',
@@ -119,7 +119,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
       .sticker-bg{min-height:32px;padding:5px 11px;border:0;border-radius:7px;font-size:12px}
       .sticker-bg.active{background:#213a55;color:#fff}
       .athlete-calories-control{display:none;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(12,23,35,.55)}
-      .athlete-calories-control.visible{display:grid;grid-template-columns:minmax(0,1fr);max-width:320px}
+      .athlete-calories-control{display:grid;grid-template-columns:minmax(0,1fr);max-width:320px}
       .athlete-calories-control label{font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--muted)}
       .athlete-calories-control input{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#0c1723;color:#f8fafc;font:inherit}
       .athlete-calories-control .small{font-size:11px;color:var(--muted)}
@@ -157,7 +157,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           return phrase;
         };
         const escapeXml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[ch]));
-        const defs='<defs><linearGradient id="surfaceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#182b40" stop-opacity=".56"/><stop offset="1" stop-color="#07111d" stop-opacity=".42"/></linearGradient><filter id="textShadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="blur"/><feOffset dy="1.5" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".58"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+        const defs='<defs><linearGradient id="surfaceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#182b40" stop-opacity=".94"/><stop offset="1" stop-color="#030912" stop-opacity=".92"/></linearGradient><filter id="textShadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="blur"/><feOffset dy="1.5" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".58"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
         const text=(x,y,value,size,fill="#F8FAFC",weight=800,extra="")=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="'+size+'" font-weight="'+weight+'" filter="url(#textShadow)" '+extra+'>'+escapeXml(value)+'</text>';
         const label=(x,y,value)=>text(x,y,value,18,"#B8C7D8",800,'letter-spacing="3"');
         const rule=(x1,y1,x2,y2,color="rgba(169,194,222,.28)",width=2)=>'<path d="M'+x1+' '+y1+'H'+x2+'" stroke="'+color+'" stroke-width="'+width+'"/>';
@@ -186,13 +186,17 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           const title=data.title|| (pt?"Treino":"Workout"), date=(data.date||"").toUpperCase(), dur=data.duration||"";
           const m=data.summary;
           const statLabels=pt?["EXERCÍCIOS","SÉRIES","REPETIÇÕES","VOLUME TOTAL"]:["EXERCISES","SETS","REPS","TOTAL VOLUME"];
+          const calorieValue=Number(athleteCalories);
+          const calorieText=Number.isFinite(calorieValue)&&calorieValue>0?new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(calorieValue)+" kcal":"";
+          const calorieMinimal=calorieText?text(560,535,calorieText,30,"#FF7548",900)+label(560,560,pt?"CALORIAS GASTAS":"CALORIES BURNED"):"";
+          const calorieSocial=calorieText?text(82,720,calorieText,32,"#FF7548",900)+label(82,746,pt?"CALORIAS GASTAS":"CALORIES BURNED"):"";
           if(style==="minimal"){
             const w=1080,h=590;
             return startSvg(w,h)+text(78,116,title,62,"#F8FAFC",900,'letter-spacing="-1"')+
               (dur?text(74,258,dur,128,"#F8FAFC",950,'letter-spacing="-5"'):"")+
               label(82,294,pt?"TEMPO DE TREINO":"WORKOUT DURATION")+rule(78,344,1000,344)+
               metricCell(80,420,m.exercises,statLabels[0])+metricCell(320,420,m.sets,statLabels[1],true)+
-              metricCell(560,420,m.reps,statLabels[2])+metricCell(800,420,m.volume,statLabels[3])+
+              metricCell(560,420,m.reps,statLabels[2])+metricCell(800,420,m.volume,statLabels[3])+calorieMinimal+
               text(80,492,date,17,"#B8C7D8",750,'letter-spacing="2"')+
               (data.counters.weekly!==null||data.counters.lifetime!==null?text(80,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),15,"#A9BACD",800,'letter-spacing="1"'):"")+
               text(1000,490,"COACHLINK",17,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
@@ -200,7 +204,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           if(style==="athlete"){
             const w=1080,h=760;
             const footerPhrase=pickAthleteFooterPhrase();
-            const panel='<rect x="64" y="112" width="952" height="548" rx="22" fill="#07111d" fill-opacity=".28" stroke="#9eb6d0" stroke-opacity=".18" stroke-width="1"/>'+
+            const panel='<rect x="64" y="112" width="952" height="548" rx="22" fill="#030912" fill-opacity=".88" stroke="#9eb6d0" stroke-opacity=".18" stroke-width="1"/>'+
               '<path d="M86 136H994M86 636H994" stroke="#91a9c4" stroke-opacity=".14"/>'+
               '<path d="M570 150V612" stroke="#91a9c4" stroke-opacity=".15"/>'+
               '<path d="M86 112H340" stroke="#FF7548" stroke-width="5"/>'+
@@ -260,7 +264,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             text(76,250,title,94,"#F8FAFC",950,'letter-spacing="-4"')+
             label(82,302,pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE")+
             (dur?text(68,620,dur,208,"#F8FAFC",950,'letter-spacing="-9"')+text(82,676,pt?"TEMPO DE TREINO":"WORKOUT DURATION",18,"#4B91FF",900,'letter-spacing="4"'):"")+
-            text(82,770,date,20,"#A9BACD",800,'letter-spacing="3"')+rule(76,850,1004,850)+statMarkup+
+            text(82,770,date,20,"#A9BACD",800,'letter-spacing="3"')+calorieSocial+rule(76,850,1004,850)+statMarkup+
             rosterMarkup+rule(76,1810,1004,1810)+
             (data.counters.weekly!==null||data.counters.lifetime!==null?text(78,1840,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),18,"#FF7548",900,'letter-spacing="2"'):"")+
             text(78,1870,pt?"TREINO DO DIA.":"YOUR WORK. YOUR STORY.",18,"#A9BACD",850,'letter-spacing="3"')+
@@ -289,10 +293,10 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           finally{if(version===renderVersion){generate.disabled=false;generate.textContent=pt?"Gerar sticker":"Generate sticker";}}
         };
         styleButtons.forEach(button=>button.addEventListener("click",()=>{
-          style=button.dataset.style;caloriesControl.classList.toggle("visible",style==="athlete");caloriesControl.hidden=style!=="athlete";styleButtons.forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});
+          style=button.dataset.style;styleButtons.forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});
           description.textContent=copy[style];render();
         }));
-        caloriesInput.addEventListener("input",()=>{const value=caloriesInput.value.trim();const parsed=Number(value);athleteCalories=value!==""&&Number.isFinite(parsed)&&parsed>0?parsed:null;if(style==="athlete")render();});
+        caloriesInput.addEventListener("input",()=>{const value=caloriesInput.value.trim();const parsed=Number(value);athleteCalories=value!==""&&Number.isFinite(parsed)&&parsed>0?parsed:null;render();});
         bgButtons.forEach(button=>button.addEventListener("click",()=>{
           background=button.dataset.bg;bgButtons.forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});render();
         }));
