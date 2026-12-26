@@ -186,13 +186,16 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           const title=data.title|| (pt?"Treino":"Workout"), date=(data.date||"").toUpperCase(), dur=data.duration||"";
           const m=data.summary;
           const statLabels=pt?["EXERCÍCIOS","SÉRIES","REPETIÇÕES","VOLUME TOTAL"]:["EXERCISES","SETS","REPS","TOTAL VOLUME"];
+          const calorieValue=Number(athleteCalories);
+          const calorieCompact=Number.isFinite(calorieValue)&&calorieValue>0
+            ? text(82,535,new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(calorieValue)+" kcal",32,"#FF7548",900)+label(82,560,pt?"CALORIAS GASTAS":"CALORIES BURNED") : "";
           if(style==="minimal"){
             const w=1080,h=590;
             return startSvg(w,h)+text(78,116,title,62,"#F8FAFC",900,'letter-spacing="-1"')+
               (dur?text(74,258,dur,128,"#F8FAFC",950,'letter-spacing="-5"'):"")+
               label(82,294,pt?"TEMPO DE TREINO":"WORKOUT DURATION")+rule(78,344,1000,344)+
               metricCell(80,420,m.exercises,statLabels[0])+metricCell(320,420,m.sets,statLabels[1],true)+
-              metricCell(560,420,m.reps,statLabels[2])+metricCell(800,420,m.volume,statLabels[3])+
+              metricCell(560,420,m.reps,statLabels[2])+metricCell(800,420,m.volume,statLabels[3])+calorieCompact+
               text(80,492,date,17,"#B8C7D8",750,'letter-spacing="2"')+
               (data.counters.weekly!==null||data.counters.lifetime!==null?text(80,550,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),15,"#A9BACD",800,'letter-spacing="1"'):"")+
               text(1000,490,"COACHLINK",17,"#F8FAFC",900,'text-anchor="end" letter-spacing="4"')+endSvg;
@@ -260,7 +263,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             text(76,250,title,94,"#F8FAFC",950,'letter-spacing="-4"')+
             label(82,302,pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE")+
             (dur?text(68,620,dur,208,"#F8FAFC",950,'letter-spacing="-9"')+text(82,676,pt?"TEMPO DE TREINO":"WORKOUT DURATION",18,"#4B91FF",900,'letter-spacing="4"'):"")+
-            text(82,770,date,20,"#A9BACD",800,'letter-spacing="3"')+rule(76,850,1004,850)+statMarkup+
+            text(82,770,date,20,"#A9BACD",800,'letter-spacing="3"')+calorieCompact+rule(76,850,1004,850)+statMarkup+
             rosterMarkup+rule(76,1810,1004,1810)+
             (data.counters.weekly!==null||data.counters.lifetime!==null?text(78,1840,[data.counters.weekly!==null?(pt?data.counters.weekly+"º TREINO DA SEMANA":"WEEK "+String(data.counters.weekly).padStart(2,"0")):null,data.counters.lifetime!==null?(pt?"💪 "+data.counters.lifetime+"º TREINO":"💪 WORKOUT #"+data.counters.lifetime):null].filter(Boolean).join("  ·  "),18,"#FF7548",900,'letter-spacing="2"'):"")+
             text(78,1870,pt?"TREINO DO DIA.":"YOUR WORK. YOUR STORY.",18,"#A9BACD",850,'letter-spacing="3"')+
