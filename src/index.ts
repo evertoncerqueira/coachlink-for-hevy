@@ -4,6 +4,7 @@ import { buildWorkoutReport } from "./report.ts";
 import { renderWorkoutReportPage } from "./report-view.ts";
 import { renderWorkoutStickerPage } from "./workout-sticker.ts";
 import { renderPrivacyPage } from "./privacy.ts";
+import { parseCycleInput, expandCycle, applyAbdominalEveryOtherDay, importCycleBatch } from "./cycle-import.ts";
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
@@ -137,6 +138,19 @@ const ALIASES = {
   "abdominal cabo":["Cable Crunch","Abdominal no Cabo"],
   "abdominal":["Crunch","Crunch (Machine)","Abdominal (Máquina)"],
   "prancha":["Plank","Prancha"],
+  "supino inclinado smith":["Incline Bench Press (Smith Machine)","Supino Inclinado (Smith)"],
+  "crossover press":["Cable Fly Crossovers","Crossover na Polia"],
+  "elevacao lateral 45":["Lateral Raise (Dumbbell)","Elevação Lateral Sentado (Halter)"],
+  "desenvolvimento h":["Shoulder Press (Dumbbell)","Desenvolvimento Militar (Halter)"],
+  "triceps pulley":["Triceps Pushdown","Tríceps na Polia com Corda"],
+  "cardio escada":["Stair Stepper","Escada"],
+  "escada":["Stair Stepper","Escada"],
+  "bike":["Cycling","Bike"],
+  "transport":["Elliptical Trainer","Transport"],
+  "gemeos leg press":["Calf Extension (Machine)","Panturrilha no Leg Press"],
+  "soleo":["Seated Calf Raise","Panturrilha Sentado"],
+  "pendlay row":["Bent Over Row (Barbell)","Remada Curvada (Barra)"],
+  "bulgaro":["Bulgarian Split Squat","Agachamento Búlgaro"],
   // EN coach names -> official titles (PT fallback for mock/PT catalogs)
   "bench press":["Bench Press (Barbell)","Bench Press (Dumbbell)","Supino Reto (Halter)"],
   "incline bench press":["Incline Bench Press (Barbell)","Incline Bench Press (Dumbbell)","Supino Inclinado (Halter)"],
@@ -810,7 +824,7 @@ export default {
           ?`<p><span class='ok'>✅ ${esc(t(lang,"connected"))}</span> · <form method='post' action='/auth/logout' style='display:inline'>${csrfField}<button class='text-link' style='background:none;border:0;box-shadow:none;min-height:0;padding:0;color:#8dbaff'>${esc(t(lang,"disconnect"))}</button></form></p>`
           :`<p><a class='btn' href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`;
         const banner=c.mockMode?`<p class='banner'>${esc(t(lang,"mock_banner"))}</p>`:"";
-        return respond(page(lang,`${banner}<section class="hero"><span class="eyebrow">${esc(t(lang,"intro_eyebrow"))}</span><h2>${esc(t(lang,"intro_title"))}</h2><p>${esc(t(lang,"intro_text"))}</p></section><div class="status-row">${auth}</div><section class="report-cta-panel"><div><span class="eyebrow">${lang==="pt"?"ACOMPANHE SUA EVOLUÇÃO":"TRACK YOUR PROGRESS"}</span><h3>${lang==="pt"?"Seu relatório está a um clique":"Your training report is one click away"}</h3><p>${lang==="pt"?"Compare seus exercícios e prepare um resumo claro para enviar ao treinador.":"Compare exercise performance and prepare a clear summary for your coach."}</p></div><a class="btn report-cta-button" href="/report">📊 ${lang==="pt"?"Gerar relatório para o coach":"Generate coach report"} →</a></section><section class="report-cta-panel" style="margin-top:14px"><div><span class="eyebrow">${lang==="pt"?"PRONTO PARA OS STORIES":"READY FOR STORIES"}</span><h3>${lang==="pt"?"Sticker do último treino":"Last workout sticker"}</h3><p>${lang==="pt"?"Gere um PNG transparente para sobrepor à sua foto pós-treino.":"Create a transparent PNG overlay for your post-workout photo."}</p></div><a class="btn secondary" href="/sticker">✦ ${lang==="pt"?"Gerar sticker":"Generate sticker"} →</a></section><div class="section-head import-section-head"><h3>${esc(t(lang,"import_title"))}</h3><span class="section-note">${esc(t(lang,"review_note"))}</span></div>
+        return respond(page(lang,`${banner}<section class="hero"><span class="eyebrow">${esc(t(lang,"intro_eyebrow"))}</span><h2>${esc(t(lang,"intro_title"))}</h2><p>${esc(t(lang,"intro_text"))}</p></section><div class="status-row">${auth}</div><section class="report-cta-panel"><div><span class="eyebrow">${lang==="pt"?"ACOMPANHE SUA EVOLUÇÃO":"TRACK YOUR PROGRESS"}</span><h3>${lang==="pt"?"Seu relatório está a um clique":"Your training report is one click away"}</h3><p>${lang==="pt"?"Compare seus exercícios e prepare um resumo claro para enviar ao treinador.":"Compare exercise performance and prepare a clear summary for your coach."}</p></div><a class="btn report-cta-button" href="/report">📊 ${lang==="pt"?"Gerar relatório para o coach":"Generate coach report"} →</a></section><section class="report-cta-panel" style="margin-top:14px"><div><span class="eyebrow">${lang==="pt"?"PRONTO PARA OS STORIES":"READY FOR STORIES"}</span><h3>${lang==="pt"?"Sticker do último treino":"Last workout sticker"}</h3><p>${lang==="pt"?"Gere um PNG transparente para sobrepor à sua foto pós-treino.":"Create a transparent PNG overlay for your post-workout photo."}</p></div><a class="btn secondary" href="/sticker">✦ ${lang==="pt"?"Gerar sticker":"Generate sticker"} →</a></section><section class="report-cta-panel" style="margin-top:14px"><div><span class="eyebrow">${lang==="pt"?"CICLO COMPLETO":"FULL CYCLE"}</span><h3>${lang==="pt"?"Importar todas as semanas de uma vez":"Import every week at once"}</h3><p>${lang==="pt"?"Cole a planilha do Antifofista (A–F × semanas) e crie uma pasta por semana no Hevy.":"Paste the full A–F × weeks plan and create one Hevy folder per week."}</p></div><a class="btn secondary" href="/cycle">⇪ ${lang==="pt"?"Importar ciclo":"Import cycle"} →</a></section><div class="section-head import-section-head"><h3>${esc(t(lang,"import_title"))}</h3><span class="section-note">${esc(t(lang,"review_note"))}</span></div>
           <form method='post' action='/preview' enctype='multipart/form-data'>${csrfField}<label for="workout-text">${esc(t(lang,"paste_label"))}</label>
           <textarea id='workout-text' name='text' rows='9' placeholder="${esc(t(lang,"paste_placeholder"))}"></textarea>
           <label for='week'>${esc(t(lang,"week_label"))}</label><select id='week' name='week'><option value='1'>${esc(t(lang,"week"))} 1</option><option value='2'>${esc(t(lang,"week"))} 2</option><option value='3'>${esc(t(lang,"week"))} 3</option><option value='4'>${esc(t(lang,"week"))} 4</option><option value='5'>${esc(t(lang,"week"))} 5</option><option value='6'>${esc(t(lang,"week"))} 6</option></select><p class='helper'>${esc(t(lang,"week_help"))}</p>
@@ -994,6 +1008,140 @@ export default {
           headers:{Authorization:`Bearer ${session.tokens.access_token}`,"Content-Type":"application/json"},
           body:JSON.stringify(payload)});
         return respond(page(lang,`<p class='ok'>✅ ${esc(t(lang,"created"))}</p><pre>${esc(JSON.stringify(result,null,2).slice(0,2000))}</pre><p><a href='/'>${esc(t(lang,"back"))}</a></p>`));
+      }
+
+
+      // ---------- full-cycle import ----------
+      const cycleCatalog=async()=>{
+        if(session.tokens&&!c.mockMode){ session.tokens=await ensureFresh(c,session.tokens);
+          return {catalog:await exerciseCatalog(c,session.tokens),isMock:false}; }
+        return {catalog:mockCatalog(),isMock:true};
+      };
+      const buildCycle=(text,prefix,catalog)=>{
+        const parsed=parseCycleInput(text);
+        const cycle=expandCycle(parsed,prefix||"Antifofista 04");
+        const warnings=applyAbdominalEveryOtherDay(cycle);
+        const byTitle=new Map(catalog.map(x=>[x.title,x]));
+        const matchCache=new Map();
+        for(const f of cycle.folders) for(const r of f.routines) for(const e of r.exercises){
+          if(!matchCache.has(e.exercise)) matchCache.set(e.exercise,matchExercise(e.exercise,catalog));
+          const m=matchCache.get(e.exercise);
+          e.match=m.match; e.confidence=m.confidence; e.via=m.via;
+          e.exercise_template_id=byTitle.get(m.match||"")?.id||null;
+        }
+        const unresolved=[...matchCache.entries()].filter(([,m])=>!m.match).map(([name])=>name);
+        return {parsed,cycle,warnings,unresolved};
+      };
+      if(url.pathname==="/cycle"&&request.method==="GET"){
+        const pt=lang==="pt";
+        return respond(page(lang,`<h2>${pt?"Importar ciclo completo":"Import full cycle"}</h2>
+        <p>${pt?"Cole todas as semanas (matriz da planilha, blocos por semana/treino ou texto de outra IA). Você revisa a árvore pastas → rotinas → exercícios antes de criar qualquer coisa.":"Paste every week (spreadsheet matrix, week/workout blocks, or AI-separated text). Review folders → routines → exercises before creating anything."}</p>
+        ${c.mockMode?`<p class="banner">${esc(t(lang,"mock_banner"))}</p>`:""}
+        <form method='post' action='/cycle/preview'>${csrfField}
+        <label>${pt?"Prefixo das pastas":"Folder prefix"}</label>
+        <input name='prefix' value='Antifofista 04'>
+        <label>${pt?"Ciclo completo":"Full cycle"}</label>
+        <textarea name='text' rows='16' placeholder='Semana 1&#10;TREINO A&#10;Supino Inclinado Smith 3x8a12&#10;...'></textarea>
+        <div class="action-row"><button>${pt?"Montar preview do ciclo":"Build cycle preview"} →</button><a class="text-link" href='/'>${esc(t(lang,"back"))}</a></div></form>`));
+      }
+      if(url.pathname==="/cycle/preview"&&request.method==="POST"){
+        const form=await request.formData();
+        if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p>`),403);
+        const text=String(form.get("text")||""), prefix=String(form.get("prefix")||"Antifofista 04").trim();
+        const {catalog,isMock}=await cycleCatalog();
+        const {parsed,cycle,warnings,unresolved}=buildCycle(text,prefix,catalog);
+        const pt=lang==="pt";
+        if(!cycle.counts.routines)
+          return respond(page(lang,`<p class='warn'>${pt?"Não reconheci semanas/treinos nesse texto.":"No weeks/workouts recognized."}</p><p><a href='/cycle'>← ${pt?"Voltar":"Back"}</a></p>`));
+        const tree=cycle.folders.map(f=>`<details ${f.week===cycle.folders[0].week?"open":""} style='border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin:10px 0'>
+          <summary style='cursor:pointer;font-weight:800'>📁 ${esc(f.name)} <span class='small'>· ${f.routines.length} ${pt?"rotinas":"routines"}</span></summary>
+          ${f.routines.map(r=>`<details style='margin:8px 0 0 14px'><summary style='cursor:pointer;font-weight:700'>${pt?"Treino":"Workout"} ${esc(r.workout)} <span class='small'>· ${r.exercises.length} ${pt?"exercícios":"exercises"}</span></summary>
+            <ul style='margin:6px 0 6px 18px;padding:0'>${r.exercises.map(e=>`<li>${esc(e.exercise)} — ${esc(e.prescription)}${e.notes?` <span class='small'>(${esc(e.notes)})</span>`:""} <span class='small'>→ ${e.match?esc(e.match)+" ("+Math.round(e.confidence*100)+"%)":"⚠ "+(pt?"sem match":"no match")}</span></li>`).join("")}</ul></details>`).join("")}
+          </details>`).join("");
+        return respond(page(lang,`<h2>${pt?"Confira o ciclo antes de criar":"Review the cycle before creating"}</h2>
+        ${isMock?`<p class="banner">${esc(t(lang,"mock_banner"))}</p>`:""}
+        <p><strong>${cycle.counts.folders}</strong> ${pt?"pastas":"folders"} · <strong>${cycle.counts.routines}</strong> ${pt?"rotinas":"routines"} · <strong>${cycle.counts.exercises}</strong> ${pt?"exercícios":"exercises"} · <strong>${cycle.counts.sets}</strong> ${pt?"séries":"sets"} <span class='small'>(${esc(parsed.format)})</span></p>
+        ${warnings.length?`<p class='warn'>⚠ ${pt?"Abdominal Máquina removido de B/D/F (DSDN)":"Machine crunch removed from B/D/F"}: ${warnings.map(w=>`s${w.week}${w.workout}`).join(", ")}</p>`:""}
+        ${unresolved.length?`<p class='warn'>⚠ ${pt?"Sem match no catálogo":"No catalog match"}: ${esc(unresolved.join(", "))}</p>`:""}
+        ${parsed.unparsed.length?`<p class='small'>${parsed.unparsed.length} ${pt?"linha(s) não reconhecida(s) — não serão importadas":"unrecognized line(s) — will not be imported"}.</p>`:""}
+        <form method='post' action='/cycle/import'>${csrfField}
+        <input type='hidden' name='prefix' value='${esc(prefix)}'>
+        <textarea name='text' hidden>${esc(text)}</textarea>
+        <label>${pt?"Semanas a importar":"Weeks to import"}</label>
+        <div style='display:flex;gap:12px;flex-wrap:wrap'>${cycle.folders.map(f=>`<label style='margin:0;font-weight:600'><input type='checkbox' name='week' value='${f.week}' checked style='width:auto'> s${String(f.week).padStart(2,"0")}</label>`).join("")}</div>
+        ${unresolved.length?`<label style='font-weight:600'><input type='checkbox' name='create_unresolved' value='1' style='width:auto'> ${pt?"Criar exercícios personalizados para os sem match":"Create custom exercises for unmatched"}</label>`:""}
+        ${tree}
+        <div class="action-row"><button>${pt?"Importar semanas selecionadas":"Import selected weeks"} →</button><a class="text-link" href='/cycle'>← ${pt?"Editar texto":"Edit text"}</a></div>
+        <p class='small'>${pt?"Idempotente: rodar de novo pula pastas/rotinas que já existem — é assim que retoma se algo falhar no meio.":"Idempotent: re-running skips existing folders/routines — that is how you resume after a partial failure."}</p></form>`));
+      }
+      if(url.pathname==="/cycle/import"&&request.method==="POST"){
+        const form=await request.formData();
+        if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p>`),403);
+        const text=String(form.get("text")||""), prefix=String(form.get("prefix")||"Antifofista 04").trim();
+        const selectedWeeks=form.getAll("week").map(Number).filter(n=>n>=1&&n<=8);
+        const pt=lang==="pt";
+        if(!selectedWeeks.length) return respond(page(lang,`<p class='warn'>${pt?"Selecione ao menos uma semana.":"Select at least one week."}</p><p><a href='/cycle'>←</a></p>`),400);
+        const {catalog,isMock}=await cycleCatalog();
+        const {cycle,unresolved}=buildCycle(text,prefix,catalog);
+        if(unresolved.length&&form.get("create_unresolved")!=="1"&&!isMock&&session.tokens)
+          return respond(page(lang,`<p class='warn'>⚠ ${pt?"Sem match (marque criar personalizados ou ajuste o texto)":"Unmatched (check create-custom or fix the text)"}: ${esc(unresolved.join(", "))}</p><p><a href='/cycle'>←</a></p>`),400);
+        const toPayload=(routine,folderId)=>{
+          const exercises=routine.exercises.map(e=>{
+            const rx=e.parsed;
+            const sets=rx.kind==="duration"
+              ?[{type:"normal",weight_kg:null,reps:null,distance_meters:null,duration_seconds:rx.duration_minutes*60,custom_metric:null,rep_range:null}]
+              :Array.from({length:rx.sets||1},()=>({type:"normal",weight_kg:null,reps:rx.rep_range?null:(/^\d+$/.test(rx.reps||"")?+rx.reps:null),distance_meters:null,duration_seconds:null,custom_metric:null,rep_range:rx.rep_range||null}));
+            return {exercise_template_id:e.exercise_template_id,superset_id:null,rest_seconds:null,notes:e.notes||null,sets};
+          });
+          return {routine:{title:routine.title,folder_id:folderId??null,notes:"Imported with CoachLink full-cycle import (approved in preview).",exercises}};
+        };
+        if(isMock||!session.tokens){
+          const sel=cycle.folders.filter(f=>selectedWeeks.includes(f.week));
+          const sample=sel[0]?.routines[0]?toPayload(sel[0].routines[0],null):null;
+          return respond(page(lang,`<p>${esc(t(lang,"dry_run"))}</p>
+          <p><strong>${sel.length}</strong> ${pt?"pastas":"folders"} · <strong>${sel.reduce((n,f)=>n+f.routines.length,0)}</strong> ${pt?"rotinas seriam criadas":"routines would be created"} (${sel.map(f=>esc(f.name)).join(", ")}).</p>
+          <pre>${esc(JSON.stringify(sample,null,2))}</pre><p><a href='/cycle'>← ${pt?"Voltar":"Back"}</a></p>`));
+        }
+        session.tokens=await ensureFresh(c,session.tokens);
+        const auth={Authorization:`Bearer ${session.tokens.access_token}`};
+        // create custom exercises for unmatched (disclosed + checked in preview)
+        const customIds=new Map();
+        for(const name of unresolved) customIds.set(name,await createCustomExercise(c,session.tokens,name));
+        for(const f of cycle.folders) for(const r of f.routines) for(const e of r.exercises)
+          if(!e.exercise_template_id) e.exercise_template_id=customIds.get(e.exercise);
+        let folderFallback=false;
+        const adapter={
+          listFolders:()=>routineFolders(c,session.tokens),
+          createFolder:async title=>{
+            try{ return await createRoutineFolder(c,session.tokens,title); }
+            catch(err){ if(err.status===401||err.status===403){ folderFallback=true; return null; } throw err; }
+          },
+          listRoutines:async()=>{
+            const out=[]; let pageNo=1;
+            while(true){
+              const resp=await hevyRequest(`${c.apiBase}/v1/routines?page=${pageNo}&pageSize=10`,{headers:auth});
+              out.push(...(resp.routines||[]));
+              if(pageNo>=(+resp.page_count||1)) return out;
+              pageNo++;
+            }
+          },
+          createRoutine:async routine=>{
+            const payload=toPayload(routine,routine.folder_id);
+            payload.routine.title=routine.title;
+            return hevyRequest(`${c.apiBase}/v1/routines`,{method:"POST",
+              headers:{...auth,"Content-Type":"application/json"},body:JSON.stringify(payload)});
+          },
+        };
+        const report=await importCycleBatch(cycle,adapter,{selectedWeeks});
+        const rows=report.folders.map(f=>`<li>📁 <strong>${esc(f.name)}</strong> — ${f.created} ${pt?"criada(s)":"created"}, ${f.skipped} ${pt?"já existia(m)":"already existed"}, ${f.failed} ${pt?"falha(s)":"failed"}${f.items.filter(i=>i.status==="failed").map(i=>`<br><span class='warn'>✖ ${esc(i.title)}: ${esc(i.reason||"")}</span>`).join("")}</li>`).join("");
+        return respond(page(lang,`<h2>${report.failed?"⚠":"✅"} ${pt?"Importação do ciclo":"Cycle import"}: ${report.created} ${pt?"criadas":"created"} · ${report.skipped} ${pt?"puladas":"skipped"} · ${report.failed} ${pt?"falhas":"failed"}</h2>
+        ${folderFallback?`<p class='warn'>⚠ ${pt?"O Hevy não permitiu criar pastas com esta permissão — rotinas foram criadas sem pasta, com o nome da pasta no título. Nada foi fingido.":"Hevy did not allow folder creation with this permission — routines were created without folders, folder name in the title. Nothing was faked."}</p>`:""}
+        <ul>${rows}</ul>
+        <form method='post' action='/cycle/import'>${csrfField}
+        <input type='hidden' name='prefix' value='${esc(prefix)}'><textarea name='text' hidden>${esc(text)}</textarea>
+        ${selectedWeeks.map(w=>`<input type='hidden' name='week' value='${w}'>`).join("")}
+        ${unresolved.length?`<input type='hidden' name='create_unresolved' value='1'>`:""}
+        <div class="action-row"><button class='secondary'>↻ ${pt?"Retomar / rodar de novo (pula existentes)":"Resume / re-run (skips existing)"}</button><a class="text-link" href='/'>${esc(t(lang,"home"))}</a></div></form>`));
       }
 
       return respond(page(lang,`<p>${esc(t(lang,"not_found"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),404);
