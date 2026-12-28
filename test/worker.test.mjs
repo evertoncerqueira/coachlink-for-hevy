@@ -1052,3 +1052,12 @@ test("pwa transfer code: expired, tampered and wrong-secret codes rejected; stan
   assert.match(html, /display-mode: standalone/);
   assert.match(html, /\/auth\/pwa\?next=/);
 });
+
+test("partial duplicate check note is plain and neutral, not a yellow warning", async () => {
+  const html=await (await req("/cycle?lang=pt")).text();
+  assert.match(html,/\.note\{color:var\(--muted\)/);
+  const src=await (await import("node:fs/promises")).readFile(new URL("../src/index.ts",import.meta.url),"utf8");
+  assert.match(src,/conferimos só as pastas recentes/);
+  assert.match(src,/pode ter duplicado — dá uma olhada no Hevy/);
+  assert.doesNotMatch(src,/Checagem de duplicidade parcial/);
+});

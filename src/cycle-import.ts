@@ -360,15 +360,27 @@ export function cleanErrorReason(error, lang="pt") {
     return lang==="pt"
       ? "Limite de requisições da Cloudflare atingido nesta invocação — retome a importação; pastas/rotinas já criadas são puladas."
       : "Cloudflare subrequest limit hit in this invocation — resume the import; existing folders/routines are skipped.";
-  if(error?.status===429)
-    return lang==="pt" ? "Hevy limitando temporariamente (429) — retome em instantes." : "Hevy is temporarily rate-limiting (429) — resume shortly.";
+  if(error?.status===429){
+    const secs=retryAfterSeconds(error);
+    return lang==="pt"
+      ? `Hevy pediu uma pausa (limite temporário)${secs?` de uns ${secs}s`:""} — use o botão Tentar novamente, ele só refaz as que faltaram.`
+      : `Hevy asked for a pause (temporary limit)${secs?` of about ${secs}s`:""} — use the Retry button, it only redoes the missing ones.`;
+  }
   return (raw||(lang==="pt"?"Erro desconhecido":"Unknown error")).slice(0,180);
+}
+
+export function retryAfterSeconds(error){
+  const raw=error?.retryAfter;
+  if(raw==null||raw==="") return null;
+  if(/^\d+(?:\.\d+)?$/.test(String(raw))) return Math.max(1,Math.ceil(Number(raw)));
+  const at=Date.parse(raw);
+  return Number.isFinite(at)?Math.max(1,Math.ceil((at-Date.now())/1000)):null;
 }
 
 export async function importCycleBatch(cycle, adapter, options={}) {
   const selectedWeeks=new Set(options.selectedWeeks || cycle.folders.map(f=>f.week));
   const folders=cycle.folders.filter(f=>selectedWeeks.has(f.week));
-  const report={folders:[],created:0,skipped:0,failed:0,totalRoutines:folders.reduce((n,f)=>n+f.routines.length,0)};
+  const report={folders:[],created:0,skipped:0,failed:0,retryAfterSeconds:null,totalRoutines:folders.reduce((n,f)=>n+f.routines.length,0)};
   const maxRetries=Math.max(0,Math.min(6,options.maxRetries??4));
   const wait=options.wait || (ms=>new Promise(resolve=>setTimeout(resolve,ms)));
   const progress=options.onProgress || (()=>{});
@@ -459,8 +471,14 @@ export async function importCycleBatch(cycle, adapter, options={}) {
           }
         }catch(error){
           folderReport.failed++;report.failed++;
-          folderReport.items.push({title,status:"failed",reason:cleanErrorReason(error,options.lang)});
+          const secs=error?.status===429?retryAfterSeconds(error):null;
+          if(secs) report.retryAfterSeconds=Math.max(report.retryAfterSeconds||0,secs);
+          folderReport.items.push({title,status:"failed",reason:cleanErrorReason(error,options.lang),retryAfterSeconds:secs});
         }
+        // Gentle pacing between Hevy writes: bursting 6 creates back to
+        // back is what tripped 429 on s07/s08 (28/12).
+        if(options.routineDelayMs>0 && folderReport.items.at(-1)?.status==="created")
+          await wait(options.routineDelayMs);
         const last=folderReport.items.at(-1);
         if(last&&(last.status==="created"||last.status==="skipped")) folderReport.doneTitles.push(title);
         progress({folder:folderIndex+1,folders:folders.length,week:folder.week,folderName:folder.name,routine:routineIndex,routines:report.totalRoutines,title,status:last?.status,report});
