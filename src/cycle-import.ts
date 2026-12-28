@@ -27,7 +27,7 @@ const splitCells = line => {
 };
 const prescriptionPattern = /(?:^|\s)(\d+)\s*[x×]\s*(\d+)\s*(?:a|[-–])\s*(\d+)(?=\s|$|\()/i;
 const singlePattern = /(?:^|\s)(\d+)\s*[x×]\s*(\d+)(?=\s|$|\()/i;
-const durationPattern = /\b(\d+)\s*(?:min(?:uto)?s?|')\b/i;
+const durationPattern = /\b(\d+)\s*(?:min(?:uto)?s?|')(?![a-z])/i;
 
 export function parseCyclePrescription(raw) {
   const value = clean(raw).replace(/×/g,"x").replace(/\s+/g," ");
@@ -123,12 +123,14 @@ function parsePdfLike(text) {
   const normalized=lines.map(line=>line.replace(/\s*[×X]\s*/g,"x").replace(/\s+a\s+/gi,"a"));
   // Rejoin PDF-wrapped exercise names when a line has no prescription and the next line does.
   const joined=[];
-  for(let i=0;i<normalized.length;i++){
-    const line=normalized[i];
-    if(!/(?:\d+\s*x\s*\d+|\d+\s*min)/i.test(line) && i+1<normalized.length && /(?:\d+\s*x\s*\d+|\d+\s*min)/i.test(normalized[i+1])){
-      normalized[i+1]=clean(line+" "+normalized[i+1]);
-    } else joined.push(line);
+  let pendingName="";
+  for(const line of normalized){
+    const hasPrescription=/(?:\d+\s*x\s*\d+|\d+\s*min)/i.test(line);
+    if(!hasPrescription){ pendingName=clean(pendingName+" "+line); continue; }
+    joined.push(clean(pendingName+" "+line));
+    pendingName="";
   }
+  if(pendingName) joined.push(pendingName);
   const result=parseWeekBlocks(joined.join("\n"));
   if(result.entries.length) result.format="pdf-text";
   return result;
