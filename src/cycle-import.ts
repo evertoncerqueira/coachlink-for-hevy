@@ -48,9 +48,9 @@ function splitExerciseAndPrescription(line) {
   const index = match.index;
   const name = clean(value.slice(0,index).replace(/[|:;–—-]+$/,""));
   let tail = clean(value.slice(index));
-  const noteMatches = [...tail.matchAll(/[([]([^\])]+)[)\]]/g)];
-  const notes = noteMatches.map(m=>clean(m[1])).filter(v=>!/^\d+\s*(?:min|s)$/i.test(v)).join("; ");
-  tail = tail.replace(/[([][^\])]+[)\]]/g," ").trim();
+  const noteMatches = [...tail.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)];
+  const notes = noteMatches.map(m=>clean(m[1] ?? m[2])).filter(v=>!/^\d+\s*(?:min|s)$/i.test(v)).join("; ");
+  tail = tail.replace(/\([^)]*\)|\[[^\]]*\]/g," ").trim();
   return {name, prescription:tail, notes:notes || null};
 }
 function isHeaderRow(cells) { return cells.some(c=>/^(?:exercicio|exercise)$/i.test(norm(c))) && cells.some(c=>weekOf(c)); }
@@ -74,9 +74,9 @@ function parseMatrix(text) {
     if(!name || /^(exercicio|exercise)$/i.test(norm(name))) continue;
     for(const col of weekCols){
       const raw=clean(cells[col.col]||""); if(!raw) continue;
-      const noteMatches=[...raw.matchAll(/[([]([^\\])]+)[)\\]]/g)];
-      const notes=noteMatches.map(m=>clean(m[1])).join("; ")||null;
-      const prescription=raw.replace(/[([][^\\])]+[)\\]]/g," ").trim();
+      const noteMatches=[...raw.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)];
+      const notes=noteMatches.map(m=>clean(m[1] ?? m[2])).join("; ")||null;
+      const prescription=raw.replace(/\([^)]*\)|\[[^\]]*\]/g," ").trim();
       entries.push({week:col.week,workout:currentWorkout,exercise:name,prescription,notes,source:line});
     }
   }
