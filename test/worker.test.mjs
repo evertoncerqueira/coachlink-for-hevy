@@ -268,7 +268,7 @@ test("PT names match official EN catalog, not user's custom PT exercises", () =>
     "Puxada Alta": "off-lat",
     "Remada Curvada": "off-row",
     "Agachamento Livre": "off-squat",
-    "Leg Press": "off-legpress",
+    "Leg Press 45": "off-legpress",
     "Cadeira Extensora": "off-legext",
     "Cadeira Flexora": "off-seatedcurl",
     "Mesa Flexora": "off-lyingcurl",
@@ -496,4 +496,40 @@ test("full-cycle import: page, preview tree and mock dry-run", async () => {
   assert.match(dryHtml, /duration_seconds/);
   const noWeek = await post("/cycle/import", {});
   assert.equal(noWeek.status, 400);
+});
+
+test("regression 28/12: Smith, crossover press vs cross over, 45, (H), cardio", () => {
+  const catalog=[
+    {id:"smith",title:"Incline Bench Press (Smith Machine)",is_custom:false},
+    {id:"db",title:"Incline Bench Press (Dumbbell)",is_custom:false},
+    {id:"cablepress",title:"Bench Press (Cable)",is_custom:false},
+    {id:"flycross",title:"Cable Fly Crossovers",is_custom:false},
+    {id:"lat",title:"Lateral Raise (Dumbbell)",is_custom:false},
+    {id:"shoulder",title:"Shoulder Press (Dumbbell)",is_custom:false},
+    {id:"stair",title:"Stair Machine (Steps)",is_custom:false},
+  ];
+  const prev=buildPreview(["Treino A","Supino Inclinado Smith 3x8a12","Crossover Press 3x10a12","Cross Over 3x12a15","Elevação Lateral 45° 3x12a15","Desenvolvimento (H) 3x8a12","Cardio Escada 30min"].join("\n"),catalog);
+  const byRaw=Object.fromEntries(prev.exercises.map(e=>[e.raw_name,e]));
+  assert.equal(byRaw["Supino Inclinado Smith"].exercise_template_id,"smith");
+  assert.equal(byRaw["Crossover Press"].exercise_template_id,"cablepress");
+  assert.equal(byRaw["Cross Over"].exercise_template_id,"flycross");
+  assert.notEqual(byRaw["Crossover Press"].exercise_template_id,byRaw["Cross Over"].exercise_template_id);
+  assert.equal(byRaw["Elevação Lateral 45°"].exercise_template_id,"lat");
+  assert.ok(byRaw["Elevação Lateral 45°"].confidence<0.9);
+  assert.equal(byRaw["Desenvolvimento (H)"].exercise_template_id,"shoulder");
+  assert.equal(byRaw["Cardio Escada"].exercise_template_id,"stair");
+  assert.equal(byRaw["Cardio Escada"].duration_seconds,1800);
+  const payload=buildRoutinePayload("A",prev.exercises);
+  const cardio=payload.routine.exercises.find(e=>e.exercise_template_id==="stair");
+  assert.equal(cardio.sets[0].duration_seconds,1800);
+});
+
+test("production mock off + not connected shows connect banner, not demo mode", async () => {
+  const env={COACHLINK_MOCK_MODE:"0",COACHLINK_SESSION_SECRET:"test-only",HEVY_CLIENT_SECRET:"test-client-secret"};
+  const res=await worker.fetch(new Request("https://coachlink.evertonlima.net/cycle?lang=pt"),env);
+  const html=await res.text();
+  assert.match(html,/não está conectado ao Hevy/);
+  assert.doesNotMatch(html,/Modo demonstração/);
+  const health=await (await worker.fetch(new Request("https://coachlink.evertonlima.net/healthz"),env)).json();
+  assert.equal(health.mock_mode,false);
 });
