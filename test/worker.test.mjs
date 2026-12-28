@@ -977,3 +977,73 @@ test("sticker title fit: shrink, wrap 2 lines, ellipsis only as last resort (all
   // Preview and PNG share the SVG; canvas height matches minimal SVG height.
   assert.match(script, /canvas\.height=style==="social"\?1920:style==="athlete"\?760:590/);
 });
+
+test("pwa oauth: callback from installed app yields single-use transfer code that activates another browser", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ access_token: "tok-pwa", refresh_token: "r", expires_in: 3600 });
+  try {
+    // PWA connect screen explains the Safari detour and offers paste form.
+    const screen = await worker.fetch(new Request("https://coachlink.evertonlima.net/auth/pwa?next=/sticker&lang=pt"), stickerEnv);
+    assert.equal(screen.status, 200);
+    const screenHtml = await screen.text();
+    assert.match(screenHtml, /app instalado e o Safari não compartilham/);
+    assert.match(screenHtml, /\/auth\/login\?pwa=1&next=%2Fsticker/);
+    assert.match(screenHtml, /action='\/auth\/transfer'/);
+    const csrf = screenHtml.match(/name='csrf' value='([^']+)'/)?.[1];
+    const pwaCookie = screen.headers.get("Set-Cookie")?.split(";")[0];
+    assert.ok(csrf && pwaCookie, "pwa session cookie + csrf");
+
+    // Login starts in PWA (pwa=1 in signed state), callback lands in Safari.
+    const login = await worker.fetch(new Request("https://coachlink.evertonlima.net/auth/login?pwa=1&next=/sticker&lang=pt"), stickerEnv);
+    const state = new URL(login.headers.get("Location")).searchParams.get("state");
+    const cb = await worker.fetch(new Request("https://coachlink.evertonlima.net/oauth/callback?code=abc&state=" + encodeURIComponent(state)), stickerEnv);
+    assert.equal(cb.status, 200, "pwa callback shows transfer page instead of redirecting in Safari");
+    const cbHtml = await cb.text();
+    assert.match(cbHtml, /Copiar código/);
+    const code = cbHtml.match(/id='transfer-code'[^>]*>([^<]+)</)?.[1];
+    assert.ok(code && code.length > 40, "sealed transfer code present");
+    assert.doesNotMatch(cbHtml, /tok-pwa/, "raw token never rendered");
+
+    // Redeem in the PWA browser: session cookie now carries the tokens.
+    const form = new URLSearchParams({ csrf, code, next: "/sticker" });
+    const redeem = await worker.fetch(new Request("https://coachlink.evertonlima.net/auth/transfer", {
+      method: "POST", headers: { Cookie: pwaCookie, "Content-Type": "application/x-www-form-urlencoded" }, body: form,
+    }), stickerEnv);
+    assert.equal(redeem.status, 302);
+    assert.equal(redeem.headers.get("Location"), "/sticker");
+    const activatedCookie = redeem.headers.get("Set-Cookie")?.split(";")[0];
+    globalThis.fetch = async (url) => {
+      const u = new URL(url);
+      if (u.pathname === "/v1/workouts/count") return Response.json({ workout_count: 1 });
+      if (u.pathname === "/v1/workouts") return Response.json({ page: 1, page_count: 1, workouts: [bigWorkout] });
+      return Response.json({ error: "unexpected" }, { status: 500 });
+    };
+    const sticker = await worker.fetch(new Request("https://coachlink.evertonlima.net/sticker", { headers: { Cookie: activatedCookie } }), stickerEnv);
+    assert.equal(sticker.status, 200, "PWA session works after transfer");
+
+    // Single use: replaying the same code is rejected.
+    const replay = await worker.fetch(new Request("https://coachlink.evertonlima.net/auth/transfer", {
+      method: "POST", headers: { Cookie: pwaCookie, "Content-Type": "application/x-www-form-urlencoded" }, body: form,
+    }), stickerEnv);
+    assert.equal(replay.status, 400);
+    assert.match(await replay.text(), /já usado/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("pwa transfer code: expired, tampered and wrong-secret codes rejected; standalone links rewritten", async () => {
+  const { makeTransferCode, redeemTransferCode } = await import("../src/index.ts");
+  const tokens = { access_token: "tok-x", refresh_token: "r", expires_at: Date.now()/1000 + 3600 };
+  const expired = await makeTransferCode("test-only", tokens, "pt", Date.now() - 11 * 60 * 1000);
+  assert.equal(await redeemTransferCode("test-only", expired), null);
+  const fresh = await makeTransferCode("test-only", tokens, "pt");
+  assert.equal(await redeemTransferCode("wrong-secret", fresh), null);
+  assert.equal(await redeemTransferCode("test-only", fresh.slice(0, -4) + "AAAA"), null);
+  assert.equal((await redeemTransferCode("test-only", fresh))?.tokens.access_token, "tok-x");
+  assert.equal(await redeemTransferCode("test-only", fresh), null, "single use");
+  // Normal (non-PWA) callback still redirects; home page carries the
+  // standalone rewrite that sends connect links to /auth/pwa.
+  const home = await worker.fetch(new Request("https://coachlink.evertonlima.net/?lang=pt"), stickerEnv);
+  const html = await home.text();
+  assert.match(html, /display-mode: standalone/);
+  assert.match(html, /\/auth\/pwa\?next=/);
+});
