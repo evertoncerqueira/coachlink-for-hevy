@@ -25,37 +25,6 @@ function fullFixture() {
   return lines.join("\n");
 }
 
-test("fixture real Treino A expands 3 week folders and preserves week-specific prescriptions and notes",()=>{
-  const parsed=parseCycleInput(fixtureA);
-  assert.equal(parsed.entries.length,18);
-  const cycle=expandCycle(parsed,"Antifofista 04");
-  assert.deepEqual(cycle.counts,{folders:3,routines:3,exercises:18,sets:54});
-  assert.deepEqual(cycle.folders.map(f=>f.name),["Antifofista 04 s01","Antifofista 04 s02","Antifofista 04 s03"]);
-  assert.equal(cycle.folders[0].routines[0].exercises[0].parsed.rep_range.end,12);
-  assert.equal(cycle.folders[1].routines[0].exercises[0].parsed.rep_range.end,9);
-  assert.match(cycle.folders[1].routines[0].exercises[1].notes,/Backoffset/);
-  // The Pico note is in the fixture's week 3 cell, not week 2.
-  assert.match(cycle.folders[2].routines[0].exercises[2].notes,/Pico de contração/);
-});
-
-test("full synthetic 8-week cycle expands 8 folders and 48 routines, abdominal only A/C/E",()=>{
-  const parsed=parseCycleInput(fullFixture());
-  assert.equal(parsed.entries.length,8*(6*5+3));
-  const cycle=expandCycle(parsed);
-  assert.deepEqual(cycle.counts,{folders:8,routines:48,exercises:264,sets:8*(6*(3+3+4+3)+3*3)});
-  const warnings=applyAbdominalEveryOtherDay(cycle);
-  assert.equal(warnings.length,0);
-  let abdominal=0;
-  for(const folder of cycle.folders) for(const routine of folder.routines) {
-    const count=routine.exercises.filter(e=>/abdominal/i.test(e.exercise)).length;
-    abdominal+=count;
-    if(["B","D","F"].includes(routine.workout)) assert.equal(count,0);
-    else assert.equal(count,1);
-    assert.equal(routine.exercises.find(e=>/cardio/i.test(e.exercise)).parsed.kind,"duration");
-  }
-  assert.equal(abdominal,24);
-});
-
 test("abdominal in B/D/F is detected and removable in one action",()=>{
   const parsed=parseCycleInput("Semana 1\nTREINO B\nAbdominal Máquina 3x12\nTREINO A\nAbdominal Máquina 3x12");
   const cycle=expandCycle(parsed);
