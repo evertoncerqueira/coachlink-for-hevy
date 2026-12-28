@@ -347,6 +347,47 @@ async function openSession(secret,value){
   }catch{ return null; }
 }
 
+
+// Signed stateless OAuth state (28/12): the old flow kept state only in the
+// session cookie, so starting login in an in-app browser and finishing in
+// Safari (or a second tab overwriting the cookie) failed with "invalid
+// OAuth state". A signed, expiring state needs no cookie to verify; the
+// callback sets the session cookie in whichever browser completes it.
+const OAUTH_STATE_SEEN=new Set();
+async function oauthStateKey(secret){
+  const hash=await crypto.subtle.digest("SHA-256",enc.encode("coachlink-oauth-state:"+secret));
+  return crypto.subtle.importKey("raw",hash,{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
+}
+export async function makeOAuthState(secret,next,lang,now=Date.now()){
+  const payload=b64u(enc.encode(JSON.stringify({n:b64u(crypto.getRandomValues(new Uint8Array(16)).buffer),exp:now+10*60*1000,next:next||"/",lang:lang||"en"})).buffer);
+  const sig=await crypto.subtle.sign("HMAC",await oauthStateKey(secret),enc.encode(payload));
+  return payload+"."+b64u(sig);
+}
+export async function verifyOAuthState(secret,state,now=Date.now()){
+  try{
+    const [payload,sig]=String(state||"").split(".");
+    if(!payload||!sig) return null;
+    const ok=await crypto.subtle.verify("HMAC",await oauthStateKey(secret),unb64u(sig),enc.encode(payload));
+    if(!ok) return null;
+    const data=JSON.parse(dec.decode(unb64u(payload)));
+    if(!data.n||!(data.exp>now)) return null;
+    if(OAUTH_STATE_SEEN.has(data.n)) return null;
+    OAUTH_STATE_SEEN.add(data.n);
+    if(OAUTH_STATE_SEEN.size>500) OAUTH_STATE_SEEN.delete(OAUTH_STATE_SEEN.values().next().value);
+    return data;
+  }catch{ return null; }
+}
+
+export async function peekOAuthStateLang(secret,state){
+  try{
+    const [payload,sig]=String(state||"").split(".");
+    if(!payload||!sig) return null;
+    const ok=await crypto.subtle.verify("HMAC",await oauthStateKey(secret),unb64u(sig),enc.encode(payload));
+    if(!ok) return null;
+    const data=JSON.parse(dec.decode(unb64u(payload)));
+    return ["pt","en"].includes(data.lang)?data.lang:null;
+  }catch{ return null; }
+}
 // ---------- Hevy client ----------
 const HEVY_READ_CACHE = new Map();
 const HEVY_READ_IN_FLIGHT = new Map();
@@ -747,7 +788,11 @@ export default {
 
 
       if(url.pathname==="/auth/login"&&request.method==="GET"){
-        session.oauth_state=b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
+        const nextParam=q.get("next");
+        if(nextParam&&nextParam.startsWith("/")&&!nextParam.startsWith("//")) session.afterAuth=nextParam;
+        session.oauth_state=c.sessionSecret
+          ? await makeOAuthState(c.sessionSecret,session.afterAuth||"/",lang)
+          : b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
         const extra=q.get("extra")==="modify-exercise"&&!c.scopes.includes("modify-exercise")
           ?" modify-exercise":"";
         const p=new URLSearchParams({client_id:c.clientId,redirect_uri:c.redirectUri,
@@ -755,8 +800,17 @@ export default {
         return redirect(`${c.authorizeUrl}?${p}`);
       }
       if(url.pathname==="/oauth/callback"&&request.method==="GET"){
-        if(!q.get("code")||q.get("state")!==session.oauth_state)
-          return respond(page(lang,`<p class='warn'>${esc(t(lang,"oauth_error"))}</p><p><a href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`),400);
+        const signed=c.sessionSecret?await verifyOAuthState(c.sessionSecret,q.get("state")):null;
+        const legacyOk=Boolean(session.oauth_state)&&q.get("state")===session.oauth_state;
+        if(!q.get("code")||(!signed&&!legacyOk)){
+          const errLang=(c.sessionSecret&&await peekOAuthStateLang(c.sessionSecret,q.get("state")))||lang;
+          const hint=errLang==="pt"
+            ?"Isso acontece quando o login começa num navegador e termina em outro (ex.: navegador do app → Safari), quando o link expira ou quando outra aba reinicia o login. Abra o CoachLink no navegador que você vai usar, toque em conectar e conclua sem trocar de navegador."
+            :"This happens when login starts in one browser and finishes in another (e.g. in-app browser → Safari), when the link expires, or when another tab restarts login. Open CoachLink in the browser you will use, tap connect, and finish without switching browsers.";
+          return respond(page(errLang,`<p class='warn'>${esc(t(errLang,"oauth_error"))}</p><p>${esc(hint)}</p><p><a class='btn' href='/auth/login?next=${encodeURIComponent(session.afterAuth||"/sticker")}'>${esc(t(errLang,"reconnect"))}</a></p>`),400);
+        }
+        if(signed?.next) session.afterAuth=signed.next;
+        if(signed?.lang&&["pt","en"].includes(signed.lang)) session.lang=signed.lang;
         session.tokens=await tokenRequest(c,{grant_type:"authorization_code",
           code:q.get("code"),redirect_uri:c.redirectUri});
         delete session.oauth_state;

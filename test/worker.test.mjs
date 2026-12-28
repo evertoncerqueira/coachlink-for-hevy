@@ -800,3 +800,37 @@ test("sticker refresh failure surfaces detail instead of bare generic", async ()
     assert.match(await res.text(), /invalid_grant/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("oauth state: signed stateless callback works without the starting cookie", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ access_token: "tok-oauth", refresh_token: "r", expires_in: 3600 });
+  try {
+    // Start login in "browser A" (cookie kept), finish in "browser B" (no cookie).
+    const login = await worker.fetch(new Request("https://coachlink.evertonlima.net/auth/login?next=/sticker&lang=pt"), stickerEnv);
+    assert.equal(login.status, 302);
+    const state = new URL(login.headers.get("Location")).searchParams.get("state");
+    assert.ok(state.includes("."), "signed state");
+    const cb = await worker.fetch(new Request("https://coachlink.evertonlima.net/oauth/callback?code=abc&state=" + encodeURIComponent(state)), stickerEnv);
+    assert.equal(cb.status, 302);
+    assert.equal(cb.headers.get("Location"), "/sticker");
+    assert.ok(cb.headers.get("Set-Cookie")?.includes("cl_sid="), "session set in finishing browser");
+    // Replay of the same state is rejected with guidance + clean retry.
+    const replay = await worker.fetch(new Request("https://coachlink.evertonlima.net/oauth/callback?code=abc&state=" + encodeURIComponent(state)), stickerEnv);
+    assert.equal(replay.status, 400);
+    const html = await replay.text();
+    assert.match(html, /navegador/);
+    assert.match(html, /\/auth\/login\?next=/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("oauth state: mismatch and expired state rejected with same-browser guidance", async () => {
+  const bad = await worker.fetch(new Request("https://coachlink.evertonlima.net/oauth/callback?code=abc&state=lixo.assinatura&lang=pt"), stickerEnv);
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /sem trocar de navegador/);
+  const { makeOAuthState, verifyOAuthState } = await import("../src/index.ts");
+  const expired = await makeOAuthState("test-only", "/sticker", "pt", Date.now() - 11 * 60 * 1000);
+  assert.equal(await verifyOAuthState("test-only", expired), null);
+  const fresh = await makeOAuthState("test-only", "/sticker", "pt");
+  assert.equal((await verifyOAuthState("test-only", fresh))?.next, "/sticker");
+  assert.equal(await verifyOAuthState("wrong-secret", await makeOAuthState("test-only", "/", "pt")), null);
+});
