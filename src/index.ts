@@ -1277,8 +1277,8 @@ export default {
         (()=>{const form=document.getElementById('cycle-import-form');if(!form)return;
         const box=document.getElementById('cycle-progress');const pt=${pt};
         const weekState={}; // week -> {folder_id, done_titles} for resume
-        const L=pt?{wait:'aguardando',week:'Semana',of:'de',workout:'Treino',starting:'preparando…',created:'criadas',skipped:'já existiam',failed:'falhas',dry:'seriam criadas (prévia sem conexão)',done:'Importação concluída',resume:'Retomar / rodar de novo (pula existentes)',net:'falha de rede nesta semana — contexto mantido, retome pra tentar de novo',folderFallback:'Hevy não permitiu criar pastas — rotinas sem pasta, nome da pasta no título.',elapsed:'há'}
-                  :{wait:'waiting',week:'Week',of:'of',workout:'Workout',starting:'preparing…',created:'created',skipped:'already existed',failed:'failed',dry:'would be created (not-connected preview)',done:'Import finished',resume:'Resume / re-run (skips existing)',net:'network failure this week — context kept, resume to retry',folderFallback:'Hevy did not allow folder creation — routines without folders, folder name in the title.',elapsed:'for'};
+        const L=pt?{wait:'aguardando',week:'Semana',of:'de',workout:'Treino',starting:'preparando…',created:'criadas',skipped:'já existiam',failed:'falhas',dry:'seriam criadas (prévia sem conexão)',done:'Importação concluída',resume:'Retomar / rodar de novo (pula existentes)',net:'falha de rede nesta semana — contexto mantido, retome pra tentar de novo',folderFallback:'Hevy não permitiu criar pastas — rotinas sem pasta, nome da pasta no título.',elapsed:'há',retry:'Tentar novamente',retryIn:'Tentar novamente em',pending:'ficaram pendentes',onlyMissing:'só as que faltaram; as criadas são puladas'}
+                  :{wait:'waiting',week:'Week',of:'of',workout:'Workout',starting:'preparing…',created:'created',skipped:'already existed',failed:'failed',dry:'would be created (not-connected preview)',done:'Import finished',resume:'Resume / re-run (skips existing)',net:'network failure this week — context kept, resume to retry',folderFallback:'Hevy did not allow folder creation — routines without folders, folder name in the title.',elapsed:'for',retry:'Retry',retryIn:'Retry in',pending:'left pending',onlyMissing:'only the missing ones; created ones are skipped'};
         form.addEventListener('submit',async ev=>{
           ev.preventDefault();
           const weeks=[...form.querySelectorAll("input[name='week']:checked")].map(i=>i.value);
@@ -1301,7 +1301,7 @@ export default {
             if(window.__coachlinkLoading)window.__coachlinkLoading.set(label+' — '+(pt?'não feche esta tela':'do not close this screen'),pct);
             btn.innerHTML='<span class="cycle-spinner" aria-hidden="true"></span>'+label;
             const v=Math.max(0,Math.min(100,Math.round(pct)));fill.style.width=v+'%';bar.setAttribute('aria-valuenow',String(v));};
-          let created=0,skipped=0,failed=0,dry=0,fallback=false;
+          let created=0,skipped=0,failed=0,dry=0,fallback=false;const pendingWeeks=[];let retryAfter=0;
           try{
           for(let wi=0;wi<weeks.length;wi++){
             const w=weeks[wi],li=document.getElementById('cycle-week-'+w);
@@ -1342,16 +1342,27 @@ export default {
               if(data.dry_run){dry+=data.routines||0;li.textContent='📁 '+data.folder+' — '+(data.routines||0)+' '+L.dry;}
               else{created+=data.created||0;skipped+=data.skipped||0;failed+=data.failed||0;fallback=fallback||!!data.folder_fallback;
                 weekState[w]={folder_id:data.folder_id??null,done_titles:data.done_titles||[]};
+                if((data.failed||0)>0){pendingWeeks.push(w);retryAfter=Math.max(retryAfter,data.retry_after_seconds||0);li.style.color='var(--warning)';}
                 li.textContent='📁 '+data.folder+' — '+(data.created||0)+' '+L.created+' · '+(data.skipped||0)+' '+L.skipped+' · '+(data.failed||0)+' '+L.failed
                   +((data.folder_check==='partial'||data.duplicate_check==='partial')?' ℹ '+(pt?'conta grande: conferimos só as pastas recentes; se já existia pasta com esse nome, pode ter duplicado — dá uma olhada no Hevy':'large account: we only checked recent folders; if a folder with this name already existed, it may have been duplicated — take a look in Hevy'):'')
                   +((data.items||[]).filter(i=>i.status==='failed').map(i=>' ✖ '+i.title+': '+(i.reason||'')).join(''));}
-            }catch(err){failed++;li.textContent='📁 s'+String(w).padStart(2,'0')+' — ✖ '+(err&&err.message?err.message:L.net);}
+            }catch(err){failed++;pendingWeeks.push(w);li.style.color='var(--warning)';li.textContent='📁 s'+String(w).padStart(2,'0')+' — ✖ '+(err&&err.message?err.message:L.net);}
             setStatus(L.week+' '+(wi+1)+' '+L.of+' '+weeks.length+' ✓',(wi+1)/weeks.length*100);
             document.getElementById('cycle-total').textContent=(dry?dry+' '+L.dry:created+' '+L.created+' · '+skipped+' '+L.skipped+' · '+failed+' '+L.failed)+(fallback?' ⚠ '+L.folderFallback:'');
+            if(wi<weeks.length-1)await new Promise(r=>setTimeout(r,800)); // pace weeks, avoid Hevy 429
           }
           }finally{clearInterval(tick);}
           const total=document.getElementById('cycle-total');
-          total.textContent=(failed?'⚠ ':'✅ ')+L.done+': '+total.textContent;
+          if(pendingWeeks.length&&!dry){
+            total.textContent='⚠ '+pendingWeeks.map(w=>'s'+String(w).padStart(2,'0')).join(', ')+' '+L.pending+' — '+total.textContent;
+            const secs=Math.max(5,retryAfter||15);
+            const rb=document.createElement('button');rb.type='button';rb.disabled=true;rb.style.marginTop='10px';
+            box.appendChild(rb);
+            let left=secs;rb.textContent='⏳ '+L.retryIn+' '+left+'s ('+L.onlyMissing+')';
+            const cd=setInterval(()=>{left--;if(left<=0){clearInterval(cd);rb.disabled=false;rb.textContent='↻ '+L.retry+' ('+L.onlyMissing+')';}
+              else rb.textContent='⏳ '+L.retryIn+' '+left+'s ('+L.onlyMissing+')';},1000);
+            rb.addEventListener('click',()=>{form.querySelectorAll("input[name='week']").forEach(i=>{i.checked=pendingWeeks.includes(i.value);});form.requestSubmit();});
+          }else total.textContent=(failed?'⚠ ':'✅ ')+L.done+': '+total.textContent;
           statusText.textContent=total.textContent;
           if(window.__coachlinkLoading)window.__coachlinkLoading.hide();
           btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent='↻ '+L.resume;
@@ -1437,7 +1448,7 @@ export default {
         // No batch-level retries: a 429 fails that routine and resume
         // (client state / bounded scan) skips what already landed.
         // Retrying inside the invocation is how budgets quietly double.
-        const report=await importCycleBatch(cycle,adapter,{selectedWeeks,lang,maxRetries:0,knownState,onProgress:onProgress||undefined});
+        const report=await importCycleBatch(cycle,adapter,{selectedWeeks,lang,maxRetries:0,routineDelayMs:400,knownState,onProgress:onProgress||undefined});
         return {report,folderFallback,text,prefix,noteChoices,unresolved,resolvedIds:allTemplateIds};
       };
       if(url.pathname==="/cycle/import-week"&&request.method==="POST"){
@@ -1455,7 +1466,7 @@ export default {
           return {ok:true,week,folder:f.name,created:f.created,skipped:f.skipped,failed:f.failed,
             folder_fallback:result.folderFallback,folder_id:f.folderId??null,
             done_titles:f.doneTitles||[],folder_check:f.folderCheck||"full",
-            duplicate_check:f.duplicateCheck||"full",template_ids:result.resolvedIds||{},
+            duplicate_check:f.duplicateCheck||"full",template_ids:result.resolvedIds||{},retry_after_seconds:result.report.retryAfterSeconds||null,failed_titles:f.items.filter(i=>i.status==="failed").map(i=>i.title),
             items:f.items.map(i=>({title:i.title,status:i.status,reason:i.reason||null}))};
         };
         if(form.get("stream")!=="1"){
@@ -1524,7 +1535,10 @@ export default {
         return respond(page(lang,`<h2>${report.failed?"⚠":"✅"} ${pt?"Importação do ciclo":"Cycle import"}: ${report.created} ${pt?"criadas":"created"} · ${report.skipped} ${pt?"puladas":"skipped"} · ${report.failed} ${pt?"falhas":"failed"}</h2>
         ${result.folderFallback?`<p class='warn'>⚠ ${pt?"O Hevy não permitiu criar pastas com esta permissão — rotinas foram criadas sem pasta, com o nome da pasta no título. Nada foi fingido.":"Hevy did not allow folder creation with this permission — routines were created without folders, folder name in the title. Nothing was faked."}</p>`:""}
         <ul>${rows}</ul>
-        ${remaining.length?`<p class='small'>${pt?`Faltam as semanas ${remaining.join(", ")} — uma semana por requisição pra respeitar o limite da Cloudflare.`:`Weeks ${remaining.join(", ")} remain — one week per request to respect Cloudflare limits.`}</p>`+resumeForm(pt?`Continuar: importar semana ${remaining[0]} →`:`Continue: import week ${remaining[0]} →`,remaining)
+        ${report.failed?`<p class='warn'>⚠ ${pt?`Semana ${week} ficou pendente (${report.failed} rotina(s) não criada(s)). Não avancei deixando pra trás: tente de novo esta semana — só as que faltaram, as criadas são puladas.`:`Week ${week} is pending (${report.failed} routine(s) not created). Retry this week — only the missing ones, created ones are skipped.`}</p>`
+          +resumeForm(pt?"↻ Tentar novamente":"↻ Retry",[week,...remaining],rerunState)
+          +`<script>(()=>{const b=document.currentScript.previousElementSibling.querySelector('button');if(!b)return;let left=${Math.max(5,report.retryAfterSeconds||15)};const label=b.textContent;b.disabled=true;b.textContent='⏳ '+( ${"pt"}?'Tentar novamente em':'Retry in')+' '+left+'s';const cd=setInterval(()=>{left--;if(left<=0){clearInterval(cd);b.disabled=false;b.textContent=label;}else b.textContent='⏳ '+( ${"pt"}?'Tentar novamente em':'Retry in')+' '+left+'s';},1000);})();</script>`
+          :remaining.length?`<p class='small'>${pt?`Faltam as semanas ${remaining.join(", ")} — uma semana por requisição pra respeitar o limite da Cloudflare.`:`Weeks ${remaining.join(", ")} remain — one week per request to respect Cloudflare limits.`}</p>`+resumeForm(pt?`Continuar: importar semana ${remaining[0]} →`:`Continue: import week ${remaining[0]} →`,remaining)
           :resumeForm(pt?"↻ Retomar / rodar de novo (pula existentes)":"↻ Resume / re-run (skips existing)",selectedWeeks,rerunState)}`));
       }
 

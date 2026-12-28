@@ -282,3 +282,19 @@ test("client state resume lists nothing; partial scans are reported, not hidden"
   assert.equal(partial.folders[0].duplicateCheck,"fresh-folder");
   assert.deepEqual(partial.folders[0].doneTitles,["A","B"]);
 });
+
+test("429 failure carries Retry-After and creates are paced",async()=>{
+  const cycle={folders:[{week:7,name:"Antifofista 04 s07",routines:[{title:"E"},{title:"F"}]}]};
+  const waits=[];
+  const report=await importCycleBatch(cycle,{
+    findFolder:async()=>({id:9}),
+    createFolder:async()=>9,
+    listRoutines:async()=>({routines:[],truncated:false}),
+    createRoutine:async r=>{ if(r.title==="F"){const e=new Error("rate");e.status=429;e.retryAfter="20";throw e;} return {routine:{id:1}}; },
+  },{maxRetries:0,routineDelayMs:400,wait:async ms=>{waits.push(ms);}});
+  assert.equal(report.created,1);assert.equal(report.failed,1);
+  assert.equal(report.retryAfterSeconds,20);
+  assert.match(report.folders[0].items[1].reason,/pausa.*20s.*Tentar novamente/);
+  assert.deepEqual(waits,[400]); // paced after the created routine
+  assert.deepEqual(report.folders[0].doneTitles,["E"]); // retry skips E, only F pending
+});
