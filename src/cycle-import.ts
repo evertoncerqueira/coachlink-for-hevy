@@ -385,36 +385,85 @@ export async function importCycleBatch(cycle, adapter, options={}) {
   let routineIndex=0;
   for(let folderIndex=0;folderIndex<folders.length;folderIndex++){
     const folder=folders[folderIndex];
-    const folderReport={week:folder.week,name:folder.name,status:"pending",created:0,skipped:0,failed:0,items:[]};
+    const folderReport={week:folder.week,name:folder.name,status:"pending",created:0,skipped:0,failed:0,items:[],
+      folderId:null,folderCheck:"full",duplicateCheck:"full",doneTitles:[]};
     report.folders.push(folderReport);
     try{
-      const existingFolders=await retry(()=>adapter.listFolders());
-      const existing=existingFolders.find(f=>norm(f.title)===norm(folder.name));
-      const folderId=existing?.id ?? await retry(()=>adapter.createFolder(folder.name));
-      folderReport.status=existing?"reused":"created";
+      // Bounded duplicate handling (28/12, third failure): Hevy has no
+      // folder filter and caps pageSize at 10, so listing every folder and
+      // routine of a large account blows the ~50 Worker subrequest budget
+      // before anything is created. The adapter therefore scans only a
+      // few pages (recent folders/routines first), a just-created folder
+      // needs no routine listing at all, and client-carried state
+      // (folder id + done titles from a previous attempt in the same
+      // session/form) makes resume skip without listing anything.
+      const known=options.knownState?.[folder.week]||null;
+      const doneTitles=new Set((known?.doneTitles||[]).map(norm));
+      let folderId=null,freshFolder=false;
+      if(known?.folderId!=null){
+        folderId=known.folderId;
+        folderReport.status="reused";folderReport.folderCheck="client-state";
+      }else if(adapter.findFolder){
+        const found=await retry(()=>adapter.findFolder(folder.name));
+        if(found?.id!=null){ folderId=found.id;folderReport.status="reused"; }
+        else{
+          folderId=await retry(()=>adapter.createFolder(folder.name));
+          folderReport.status=folderId==null?"fallback":"created";
+          freshFolder=folderId!=null;
+          if(found?.truncated) folderReport.folderCheck="partial";
+        }
+      }else{
+        const existingFolders=await retry(()=>adapter.listFolders());
+        const list=Array.isArray(existingFolders)?existingFolders:(existingFolders.folders||[]);
+        if(existingFolders?.truncated) folderReport.folderCheck="partial";
+        const existing=list.find(f=>norm(f.title)===norm(folder.name));
+        if(existing){ folderId=existing.id;folderReport.status="reused"; }
+        else{
+          folderId=await retry(()=>adapter.createFolder(folder.name));
+          folderReport.status=folderId==null?"fallback":"created";
+          freshFolder=folderId!=null;
+        }
+      }
       folderReport.folderId=folderId;
-      // One routines listing per folder/week, not per routine: each listing
-      // is a Worker subrequest and the free-plan budget is ~50/invocation.
-      const existingRoutines=await retry(()=>adapter.listRoutines(folderId));
+      const titleOf=routine=>folderId==null?`${folder.name} - ${routine.title}`:routine.title;
+      const pending=folder.routines.filter(r=>!doneTitles.has(norm(titleOf(r))));
+      let existingRoutines=[];
+      if(freshFolder){
+        folderReport.duplicateCheck="fresh-folder";
+      }else if(!pending.length){
+        folderReport.duplicateCheck="client-state";
+      }else{
+        const expected=pending.map(titleOf);
+        const listed=await retry(()=>adapter.listRoutines(folderId,expected));
+        existingRoutines=Array.isArray(listed)?listed:(listed.routines||[]);
+        if(listed?.truncated) folderReport.duplicateCheck="partial";
+      }
       for(const routine of folder.routines){
         routineIndex++;
-        const title=folderId==null?`${folder.name} - ${routine.title}`:routine.title;
+        const title=titleOf(routine);
         try{
-          const duplicate=existingRoutines.find(r=>norm(r.title)===norm(title) && String(r.folder_id??r.folder?.id??"")===String(folderId));
-          if(duplicate){
+          if(doneTitles.has(norm(title))){
             folderReport.skipped++;report.skipped++;
-            folderReport.items.push({title,status:"skipped",reason:"Rotina já existe nesta pasta",id:duplicate.id});
+            folderReport.items.push({title,status:"skipped",reason:"Já criada nesta sessão (estado do cliente)"});
           }else{
-            await retry(()=>adapter.createRoutine({...routine,title,folder_id:folderId}));
-            existingRoutines.push({title,folder_id:folderId});
-            folderReport.created++;report.created++;
-            folderReport.items.push({title,status:"created"});
+            const duplicate=existingRoutines.find(r=>norm(r.title)===norm(title) && String(r.folder_id??r.folder?.id??"")===String(folderId??""));
+            if(duplicate){
+              folderReport.skipped++;report.skipped++;
+              folderReport.items.push({title,status:"skipped",reason:"Rotina já existe nesta pasta",id:duplicate.id});
+            }else{
+              const created=await retry(()=>adapter.createRoutine({...routine,title,folder_id:folderId}));
+              existingRoutines.push({title,folder_id:folderId});
+              folderReport.created++;report.created++;
+              folderReport.items.push({title,status:"created",id:created?.routine?.id??created?.id??null});
+            }
           }
         }catch(error){
           folderReport.failed++;report.failed++;
           folderReport.items.push({title,status:"failed",reason:cleanErrorReason(error,options.lang)});
         }
-        progress({folder:folderIndex+1,folders:folders.length,week:folder.week,folderName:folder.name,routine:routineIndex,routines:report.totalRoutines,title,status:folderReport.items.at(-1)?.status,report});
+        const last=folderReport.items.at(-1);
+        if(last&&(last.status==="created"||last.status==="skipped")) folderReport.doneTitles.push(title);
+        progress({folder:folderIndex+1,folders:folders.length,week:folder.week,folderName:folder.name,routine:routineIndex,routines:report.totalRoutines,title,status:last?.status,report});
       }
     }catch(error){
       folderReport.status="failed";

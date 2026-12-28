@@ -714,3 +714,116 @@ test("hevyRequest surfaces sanitized Hevy error detail (28/12 pageSize 400)", as
         && !/example\.com|token=/.test(err.message));
   }finally{ globalThis.fetch=originalFetch; }
 });
+
+test("cycle import on a huge account stays bounded (28/12 third failure)", async () => {
+  const env={COACHLINK_MOCK_MODE:"0",COACHLINK_SESSION_SECRET:"test-big",HEVY_CLIENT_SECRET:"test-client-secret"};
+  const originalFetch=globalThis.fetch;
+  // Huge account: 300 folders (30 pages), 600 routines (60 pages).
+  let folders=Array.from({length:300},(_,i)=>({id:1000+i,title:`Pasta antiga ${i}`}));
+  let routines=Array.from({length:600},(_,i)=>({id:5000+i,title:`Rotina antiga ${i}`,folder_id:1000+(i%300)}));
+  let calls=0; const byPath={};
+  const jsonRes=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{"Content-Type":"application/json"}});
+  globalThis.fetch=async(url,init={})=>{
+    calls++; const u=new URL(url),method=init.method||"GET";
+    byPath[method+" "+u.pathname]=(byPath[method+" "+u.pathname]||0)+1;
+    if(u.pathname==="/api/token") return jsonRes({access_token:"tok-big-"+Date.now(),refresh_token:"r",expires_in:3600});
+    if(method==="GET"&&u.searchParams.has("pageSize")){
+      const cap=u.pathname==="/v1/exercise_templates"?100:10;
+      if(+u.searchParams.get("pageSize")>cap)
+        return jsonRes({error:`pageSize must be less than or equal to ${cap}`},400);
+    }
+    const paginate=(items,key)=>{
+      const page=+u.searchParams.get("page")||1,size=+u.searchParams.get("pageSize")||10;
+      return jsonRes({[key]:items.slice((page-1)*size,page*size),page,page_count:Math.max(1,Math.ceil(items.length/size))});
+    };
+    if(u.pathname==="/v1/exercise_templates"&&method==="GET")
+      return jsonRes({exercise_templates:[{id:"smith",title:"Incline Bench Press (Smith Machine)",is_custom:false}],page_count:6});
+    if(u.pathname==="/v1/routine_folders"&&method==="GET") return paginate(folders,"routine_folders");
+    if(u.pathname==="/v1/routine_folders"&&method==="POST"){
+      const title=JSON.parse(init.body).routine_folder.title;
+      const folder={id:9000+folders.length,title};folders.unshift(folder); // new folder at index 0
+      return jsonRes({routine_folder:folder});
+    }
+    if(u.pathname==="/v1/routines"&&method==="GET") return paginate(routines,"routines");
+    if(u.pathname==="/v1/routines"&&method==="POST"){
+      const routine=JSON.parse(init.body).routine;
+      routines.unshift({id:90000+routines.length,title:routine.title,folder_id:routine.folder_id});
+      return jsonRes({routine:{...routine,id:90000+routines.length}});
+    }
+    throw new Error("unexpected fetch "+method+" "+url);
+  };
+  try{
+    const wreq=(path,init)=>worker.fetch(new Request("https://coachlink.evertonlima.net"+path,init),env);
+    const pageRes=await wreq("/cycle?lang=pt");
+    const csrf=(await pageRes.text()).match(/name='csrf' value='([^']+)'/)[1];
+    let cookie=pageRes.headers.get("set-cookie").split(";")[0];
+    const login=await wreq("/auth/login",{headers:{Cookie:cookie}});
+    cookie=login.headers.get("set-cookie").split(";")[0];
+    const state=new URL(login.headers.get("Location")).searchParams.get("state");
+    const callback=await wreq(`/oauth/callback?code=x&state=${state}`,{headers:{Cookie:cookie}});
+    cookie=callback.headers.get("set-cookie").split(";")[0];
+    const text="Semana 1\n"+["A","B","C","D","E","F"].map(w=>`TREINO ${w}\nSupino Inclinado Smith 3x8a12`).join("\n");
+    const templateIds=JSON.stringify({"Supino Inclinado Smith":"smith"});
+    const postWeek=async extra=>{
+      calls=0; for(const k of Object.keys(byPath)) delete byPath[k];
+      const res=await wreq("/cycle/import-week",{method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},
+        body:new URLSearchParams({csrf,prefix:"Antifofista 04",text,week:"1",template_ids:templateIds,...extra})});
+      cookie=res.headers.get("set-cookie").split(";")[0];
+      return {res,data:await res.json(),calls,byPath:{...byPath}};
+    };
+    // Week 1, target folder not in the 3 scanned pages: bounded scan,
+    // create folder, no routine listing (fresh folder), 6 creates.
+    const first=await postWeek({});
+    assert.equal(first.res.status,200);
+    assert.equal(first.data.created,6);assert.equal(first.data.failed,0);
+    assert.equal(first.data.folder_check,"partial");
+    assert.equal(first.byPath["GET /v1/routine_folders"],3);
+    assert.equal(first.byPath["GET /v1/routines"]||0,0);
+    assert.equal(first.byPath["GET /v1/exercise_templates"]||0,0);
+    assert.equal(first.calls,10);assert.ok(first.calls<50);
+    // Resume with client state: lists nothing at all.
+    const resumed=await postWeek({known_folder_id:String(first.data.folder_id),
+      known_done:JSON.stringify(first.data.done_titles)});
+    assert.equal(resumed.data.created,0);assert.equal(resumed.data.skipped,6);
+    assert.equal(resumed.calls,0);
+    // Resume without client state (reload): target folder + its routines
+    // are recent (index 0 / grouped first), found on page 1 of each scan.
+    const reloaded=await postWeek({});
+    assert.equal(reloaded.data.created,0);assert.equal(reloaded.data.skipped,6);
+    assert.equal(reloaded.byPath["GET /v1/routine_folders"],1);
+    assert.equal(reloaded.byPath["GET /v1/routines"],1);
+    assert.equal(reloaded.calls,2);assert.ok(reloaded.calls<50);
+  }finally{ globalThis.fetch=originalFetch; }
+});
+
+test("loading overlay covers JS, no-JS and continue paths", async () => {
+  const pageRes=await req("/cycle?lang=pt");
+  const html=await pageRes.text();
+  const csrf=html.match(/name='csrf' value='([^']+)'/)[1];
+  const cookie=pageRes.headers.get("set-cookie").split(";")[0];
+  // Global overlay + submit listener on every page.
+  assert.match(html,/id='global-loading'/);
+  assert.match(html,/global-spinner/);
+  assert.match(html,/Não feche esta tela/);
+  assert.match(html,/addEventListener\('submit'/);
+  assert.match(html,/data-loading='Montando o preview do ciclo…'/);
+  const text="Semana 1\nTREINO A\nSupino Inclinado Smith 3x8a12\nSemana 2\nTREINO A\nSupino Inclinado Smith 3x5a9";
+  const post=(path,fields)=>req(path,{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},
+    body:new URLSearchParams({csrf,prefix:"Antifofista 04",text,...fields})});
+  const previewHtml=await (await post("/cycle/preview",{})).text();
+  assert.match(previewHtml,/id='cycle-import-form'[^>]*data-loading='Cadastrando…'/);
+  assert.match(previewHtml,/name='template_ids'/);
+  assert.match(previewHtml,/__coachlinkLoading\.set/);
+  assert.match(previewHtml,/__coachlinkLoading\.hide/);
+  assert.match(previewHtml,/known_folder_id/);
+  // No-JS continue form carries its own loading label + template ids.
+  const body=new URLSearchParams({csrf,prefix:"Antifofista 04",text});
+  body.append("week","1");body.append("week","2");
+  const multiHtml=await (await req("/cycle/import",{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},body})).text();
+  assert.match(multiHtml,/data-loading='Cadastrando semana 2…'/);
+  assert.match(multiHtml,/Continuar: importar semana 2/);
+  assert.match(multiHtml,/name='template_ids'/);
+});
