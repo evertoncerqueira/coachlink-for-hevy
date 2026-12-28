@@ -1061,3 +1061,35 @@ test("partial duplicate check note is plain and neutral, not a yellow warning", 
   assert.match(src,/pode ter duplicado — dá uma olhada no Hevy/);
   assert.doesNotMatch(src,/Checagem de duplicidade parcial/);
 });
+
+test("partial duplicate check note is plain and neutral, not a yellow warning", async () => {
+  const html=await (await req("/cycle?lang=pt")).text();
+  assert.match(html,/\.note\{color:var\(--muted\)/);
+  const src=await (await import("node:fs/promises")).readFile(new URL("../src/index.ts",import.meta.url),"utf8");
+  assert.match(src,/conferimos só as pastas recentes/);
+  assert.match(src,/pode ter duplicado — dá uma olhada no Hevy/);
+  assert.doesNotMatch(src,/Checagem de duplicidade parcial/);
+});
+
+test("standalone detection: browser keeps direct login, PWA screen button not rewritten into loop", async () => {
+  const src = await (await import("node:fs/promises")).readFile(new URL("../src/index.ts", import.meta.url), "utf8");
+  const script = src.match(/\(\(\)=>\{const standalone=matchMedia\('\(display-mode: standalone\)'\)[^<]*?\}\)\(\);/)?.[0];
+  assert.ok(script, "standalone rewrite script present");
+  const run = ({ standalone, pathname, href }) => {
+    const a = { href, getAttribute: () => href };
+    const document = { querySelectorAll: () => [a] };
+    const location = { origin: "https://coachlink.evertonlima.net", pathname };
+    const matchMedia = () => ({ matches: standalone });
+    const navigator = { standalone };
+    new Function("document", "location", "matchMedia", "navigator", script)(document, location, matchMedia, navigator);
+    return a.href;
+  };
+  // Browser normal: OAuth direto, sem aviso/fluxo PWA.
+  assert.equal(run({ standalone: false, pathname: "/sticker", href: "/auth/login?next=/sticker" }), "/auth/login?next=/sticker");
+  // PWA real fora da tela de aviso: vai pra explicação/transferência.
+  assert.equal(run({ standalone: true, pathname: "/sticker", href: "/auth/login?next=/sticker" }), "/auth/pwa?next=%2Fsticker");
+  // Na tela /auth/pwa o botão Conectar (pwa=1) NÃO pode ser reescrito de volta (loop).
+  assert.equal(run({ standalone: true, pathname: "/auth/pwa", href: "/auth/login?pwa=1&next=%2Fsticker" }), "/auth/login?pwa=1&next=%2Fsticker");
+  // Link já marcado pwa=1 em qualquer página fica intacto.
+  assert.equal(run({ standalone: true, pathname: "/", href: "/auth/login?pwa=1&next=%2F" }), "/auth/login?pwa=1&next=%2F");
+});
