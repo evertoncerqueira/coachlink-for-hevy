@@ -125,11 +125,11 @@ function parsePdfLike(text) {
   const joined=[];
   let pendingName="";
   for(const line of normalized){
-    if(weekOf(line) || workoutOf(line) || /^exercicio\\b/i.test(norm(line))){
+    if(weekOf(line) || workoutOf(line) || /^exercicio\b/i.test(norm(line))){
       if(pendingName) joined.push(pendingName);
       pendingName=""; joined.push(line); continue;
     }
-    const hasPrescription=/(?:\\d+\\s*x\\s*\\d+|\\d+\\s*min)/i.test(line);
+    const hasPrescription=/(?:\d+\s*x\s*\d+|\d+\s*min)/i.test(line);
     if(hasPrescription){ joined.push(clean(pendingName+" "+line)); pendingName=""; }
     else pendingName=clean(pendingName+" "+line);
   }
@@ -141,11 +141,17 @@ function parsePdfLike(text) {
 export function parseCycleInput(text) {
   const source=String(text??"");
   if(!source.trim()) return {format:"empty",entries:[],unparsed:[{source:"",reason:"Entrada vazia"}]};
-  let parsed=parseMatrix(source);
-  if(!parsed) parsed=parseWeekBlocks(source);
-  const pdf=parsePdfLike(source);
-  if(pdf.entries.length > (parsed?.entries?.length || 0)) parsed=pdf;
-  if(!parsed) parsed=parseWorkoutBlocks(source);
+  // Evaluate all supported formats; a partial/empty parse must not hide
+  // a better interpretation (notably workout blocks without week labels).
+  const candidates=[
+    parseMatrix(source),
+    parseWeekBlocks(source),
+    parseWorkoutBlocks(source),
+    parsePdfLike(source)
+  ].filter(Boolean);
+  const parsed=candidates.reduce((best,candidate)=>
+    !best || candidate.entries.length>best.entries.length ? candidate : best, null)
+    || {entries:[],unparsed:[{source,reason:"Formato de ciclo não reconhecido"}],format:"unknown"};
   const valid=parsed.entries.filter(e=>e.week>=1&&e.week<=8&&/^[A-F]$/.test(e.workout));
   const invalid=parsed.entries.filter(e=>!valid.includes(e)).map(e=>({source:e.source,reason:"Semana ou treino fora do intervalo A–F / 1–8"}));
   return {...parsed,entries:valid,unparsed:[...parsed.unparsed,...invalid]};
