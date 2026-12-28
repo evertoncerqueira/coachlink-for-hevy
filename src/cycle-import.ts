@@ -165,3 +165,69 @@ export function applyAbdominalEveryOtherDay(cycle) {
   }
   return warnings;
 }
+
+/**
+ * Sequential, resumable batch writer. The adapter keeps Hevy HTTP details out
+ * of the parser and makes rate-limit/error behavior deterministic in tests.
+ * Re-listing before every run makes a retry naturally idempotent.
+ */
+export async function importCycleBatch(cycle, adapter, options={}) {
+  const selectedWeeks=new Set(options.selectedWeeks || cycle.folders.map(f=>f.week));
+  const folders=cycle.folders.filter(f=>selectedWeeks.has(f.week));
+  const report={folders:[],created:0,skipped:0,failed:0,totalRoutines:folders.reduce((n,f)=>n+f.routines.length,0)};
+  const maxRetries=Math.max(0,Math.min(6,options.maxRetries??4));
+  const wait=options.wait || (ms=>new Promise(resolve=>setTimeout(resolve,ms)));
+  const progress=options.onProgress || (()=>{});
+  const retry=async operation=>{
+    for(let attempt=0;;attempt++){
+      try{return await operation();}
+      catch(error){
+        if(error?.status!==429 || attempt>=maxRetries) throw error;
+        const delay=Math.min(30000,1000*(2**attempt));
+        await wait(delay);
+      }
+    }
+  };
+  let routineIndex=0;
+  for(let folderIndex=0;folderIndex<folders.length;folderIndex++){
+    const folder=folders[folderIndex];
+    const folderReport={week:folder.week,name:folder.name,status:"pending",created:0,skipped:0,failed:0,items:[]};
+    report.folders.push(folderReport);
+    try{
+      const existingFolders=await retry(()=>adapter.listFolders());
+      const existing=existingFolders.find(f=>norm(f.title)===norm(folder.name));
+      const folderId=existing?.id ?? await retry(()=>adapter.createFolder(folder.name));
+      folderReport.status=existing?"reused":"created";
+      folderReport.folderId=folderId;
+      for(const routine of folder.routines){
+        routineIndex++;
+        const title=routine.title;
+        try{
+          const existingRoutines=await retry(()=>adapter.listRoutines(folderId));
+          const duplicate=existingRoutines.find(r=>norm(r.title)===norm(title) && String(r.folder_id??r.folder?.id??"")===String(folderId));
+          if(duplicate){
+            folderReport.skipped++;report.skipped++;
+            folderReport.items.push({title,status:"skipped",reason:"Rotina já existe nesta pasta",id:duplicate.id});
+          }else{
+            await retry(()=>adapter.createRoutine({...routine,folder_id:folderId}));
+            folderReport.created++;report.created++;
+            folderReport.items.push({title,status:"created"});
+          }
+        }catch(error){
+          folderReport.failed++;report.failed++;
+          folderReport.items.push({title,status:"failed",reason:String(error?.message||error)});
+        }
+        progress({folder:folderIndex+1,folders:folders.length,routine:routineIndex,routines:report.totalRoutines,report});
+      }
+    }catch(error){
+      folderReport.status="failed";
+      folderReport.reason=String(error?.message||error);
+      const remaining=folder.routines.length;
+      folderReport.failed+=remaining;report.failed+=remaining;
+      for(const routine of folder.routines) folderReport.items.push({title:routine.title,status:"failed",reason:folderReport.reason});
+      routineIndex+=remaining;
+      progress({folder:folderIndex+1,folders:folders.length,routine:routineIndex,routines:report.totalRoutines,report});
+    }
+  }
+  return report;
+}
