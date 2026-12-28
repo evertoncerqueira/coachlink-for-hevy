@@ -1,0 +1,164 @@
+// @ts-nocheck — isolated cycle parser/expander; does not alter the single-workout flow.
+const clean = value => String(value ?? "").replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ").trim();
+const norm = value => clean(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const weekOf = value => {
+  const m = norm(value).match(/(?:semana|week|s)\s*0?(\d{1,2})\b/);
+  return m ? Number(m[1]) : null;
+};
+const workoutOf = value => {
+  const m = norm(value).match(/\b(?:treino|workout)\s*([a-f])\b/);
+  return m ? m[1].toUpperCase() : null;
+};
+const splitCells = line => {
+  if (line.includes("\t")) return line.split("\t").map(clean);
+  if (line.includes("|")) return line.split("|").map(clean).filter((v,i,a)=>!(i===0&&v==="")&&!(i===a.length-1&&v===""));
+  // Fixed-width PDF extraction: columns are separated by 2+ spaces.
+  return line.trim().split(/\s{2,}/).map(clean);
+};
+const prescriptionPattern = /(?:^|\s)(\d+)\s*[x×]\s*(\d+)\s*(?:a|[-–])\s*(\d+)(?=\s|$|\()/i;
+const singlePattern = /(?:^|\s)(\d+)\s*[x×]\s*(\d+)(?=\s|$|\()/i;
+const durationPattern = /\b(\d+)\s*(?:min(?:uto)?s?|')\b/i;
+
+export function parseCyclePrescription(raw) {
+  const value = clean(raw).replace(/×/g,"x").replace(/\s+/g," ");
+  const duration = value.match(durationPattern);
+  if (duration && /\b(?:escada|bike|bicicleta|transport|cardio)\b/i.test(value))
+    return { kind:"duration", duration_minutes:Number(duration[1]), raw:value, error:null };
+  const range = value.match(prescriptionPattern);
+  if (range) return { kind:"reps", sets:Number(range[1]), reps:String(Number(range[2]))+"-"+String(Number(range[3])), rep_range:{start:Number(range[2]),end:Number(range[3])}, raw:value, error:null };
+  const single = value.match(singlePattern);
+  if (single) return { kind:"reps", sets:Number(single[1]), reps:String(Number(single[2])), rep_range:null, raw:value, error:null };
+  if (/^\d+\s*(?:s[eé]rie|set)(?:s)?$/i.test(value)) return {kind:"sets_only",sets:Number(value.match(/\d+/)[0]),reps:"",rep_range:null,raw:value,error:null};
+  return {kind:"unparsed",raw:value,error:value ? "Prescrição não reconhecida" : "Prescrição vazia"};
+}
+function splitExerciseAndPrescription(line) {
+  const value = clean(line).replace(/^[•*\-–—]+\s*/,"");
+  const match = value.match(/\b\d+\s*[x×]\s*\d+/i) || value.match(/\b\d+\s*(?:min(?:uto)?s?)\b/i);
+  if (!match) return null;
+  const index = match.index;
+  const name = clean(value.slice(0,index).replace(/[|:;–—-]+$/,""));
+  let tail = clean(value.slice(index));
+  const noteMatches = [...tail.matchAll(/[([]([^\])]+)[)\]]/g)];
+  const notes = noteMatches.map(m=>clean(m[1])).filter(v=>!/^\d+\s*(?:min|s)$/i.test(v)).join("; ");
+  tail = tail.replace(/[([][^\])]+[)\]]/g," ").trim();
+  return {name, prescription:tail, notes:notes || null};
+}
+function isHeaderRow(cells) { return cells.some(c=>/^(?:exercicio|exercise)$/i.test(norm(c))) && cells.some(c=>weekOf(c)); }
+function parseMatrix(text) {
+  const lines=String(text).split(/\r?\n/).map(v=>v.replace(/\u00a0/g," ")).filter(v=>v.trim());
+  let headerIndex=lines.findIndex(line=>isHeaderRow(splitCells(line)));
+  if(headerIndex<0) return null;
+  const header=splitCells(lines[headerIndex]);
+  const exCol=header.findIndex(c=>["exercicio","exercise","nome do exercicio"].includes(norm(c)));
+  const weekCols=header.map((c,i)=>({week:weekOf(c),col:i})).filter(x=>x.week && x.week<=8);
+  if(!weekCols.length) return null;
+  let currentWorkout="A";
+  for(let i=headerIndex-1;i>=0;i--){const w=workoutOf(lines[i]);if(w){currentWorkout=w;break;}}
+  const entries=[],unparsed=[];
+  for(const line of lines.slice(headerIndex+1)){
+    if(/^\s*\|?\s*:?-{2,}/.test(line)) continue;
+    const w=workoutOf(line); if(w){currentWorkout=w;continue;}
+    const cells=splitCells(line);
+    if(cells.length<=exCol) {unparsed.push({source:line,reason:"Linha sem colunas suficientes"});continue;}
+    const name=clean(cells[exCol]);
+    if(!name || /^(exercicio|exercise)$/i.test(norm(name))) continue;
+    for(const col of weekCols){
+      const raw=clean(cells[col.col]||""); if(!raw) continue;
+      entries.push({week:col.week,workout:currentWorkout,exercise:name,prescription:raw,notes:null,source:line});
+    }
+  }
+  return {entries,unparsed,format:"matrix"};
+}
+function parseWeekBlocks(text) {
+  const lines=String(text).split(/\r?\n/).map(clean).filter(Boolean);
+  let week=null,workout=null;
+  const entries=[],unparsed=[];
+  for(const line of lines){
+    const w=weekOf(line); if(w && /semana|week/i.test(norm(line))){week=w;workout=workoutOf(line)||null;continue;}
+    const t=workoutOf(line); if(t){workout=t;continue;}
+    if(/^exercicio\b/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
+    if(!week) continue;
+    const parsed=splitExerciseAndPrescription(line);
+    if(parsed && workout && week<=8){
+      const rx=parseCyclePrescription(parsed.prescription);
+      if(rx.kind==="unparsed") unparsed.push({source:line,reason:rx.error});
+      else entries.push({week,workout,exercise:parsed.name,prescription:parsed.prescription,notes:parsed.notes,source:line});
+    } else if(line.length>2) unparsed.push({source:line,reason:"Não foi possível identificar treino, exercício e prescrição"});
+  }
+  return {entries,unparsed,format:"week-blocks"};
+}
+function parseWorkoutBlocks(text) {
+  const lines=String(text).split(/\r?\n/).map(clean).filter(Boolean);
+  let week=1,workout=null;
+  const entries=[],unparsed=[];
+  for(const line of lines){
+    const w=weekOf(line); if(w && /semana|week/i.test(norm(line))){week=w;workout=workoutOf(line)||null;continue;}
+    const t=workoutOf(line); if(t){workout=t;continue;}
+    if(/^exercicio\b/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
+    if(!workout) continue;
+    const parsed=splitExerciseAndPrescription(line);
+    if(parsed && week<=8){
+      const rx=parseCyclePrescription(parsed.prescription);
+      if(rx.kind==="unparsed") unparsed.push({source:line,reason:rx.error});
+      else entries.push({week,workout,exercise:parsed.name,prescription:parsed.prescription,notes:parsed.notes,source:line});
+    } else if(line.length>2) unparsed.push({source:line,reason:"Linha não reconhecida como exercício"});
+  }
+  return {entries,unparsed,format:"workout-blocks"};
+}
+function parsePdfLike(text) {
+  const lines=String(text).split(/\r?\n/).map(clean).filter(Boolean);
+  const normalized=lines.map(line=>line.replace(/\s*[×X]\s*/g,"x").replace(/\s+a\s+/gi,"a"));
+  // Rejoin PDF-wrapped exercise names when a line has no prescription and the next line does.
+  const joined=[];
+  for(let i=0;i<normalized.length;i++){
+    const line=normalized[i];
+    if(!/(?:\d+\s*x\s*\d+|\d+\s*min)/i.test(line) && i+1<normalized.length && /(?:\d+\s*x\s*\d+|\d+\s*min)/i.test(normalized[i+1])){
+      normalized[i+1]=clean(line+" "+normalized[i+1]);
+    } else joined.push(line);
+  }
+  const result=parseWeekBlocks(joined.join("\n"));
+  if(result.entries.length) result.format="pdf-text";
+  return result;
+}
+export function parseCycleInput(text) {
+  const source=String(text??"");
+  if(!source.trim()) return {format:"empty",entries:[],unparsed:[{source:"",reason:"Entrada vazia"}]};
+  let parsed=parseMatrix(source);
+  if(!parsed) parsed=parseWeekBlocks(source);
+  if(!parsed.entries.length) {
+    const pdf=parsePdfLike(source);
+    if(pdf.entries.length) parsed=pdf;
+  }
+  if(!parsed.entries.length) parsed=parseWorkoutBlocks(source);
+  const valid=parsed.entries.filter(e=>e.week>=1&&e.week<=8&&/^[A-F]$/.test(e.workout));
+  const invalid=parsed.entries.filter(e=>!valid.includes(e)).map(e=>({source:e.source,reason:"Semana ou treino fora do intervalo A–F / 1–8"}));
+  return {...parsed,entries:valid,unparsed:[...parsed.unparsed,...invalid]};
+}
+export function expandCycle(parsed, cyclePrefix="Antifofista 04") {
+  const weeks=[...new Set(parsed.entries.map(e=>e.week))].sort((a,b)=>a-b);
+  const folders=weeks.map(week=>{
+    const workouts=[...new Set(parsed.entries.filter(e=>e.week===week).map(e=>e.workout))].sort();
+    const routines=workouts.map(workout=>{
+      const exercises=parsed.entries.filter(e=>e.week===week&&e.workout===workout).map(e=>{
+        const rx=parseCyclePrescription(e.prescription);
+        return {...e,parsed:rx,notes:e.notes||null};
+      });
+      return {workout,title:workout,exercises};
+    });
+    return {week,name:`${clean(cyclePrefix)} s${String(week).padStart(2,"0")}`,routines};
+  });
+  const exercises=folders.reduce((n,f)=>n+f.routines.reduce((m,r)=>m+r.exercises.length,0),0);
+  const sets=folders.reduce((n,f)=>n+f.routines.reduce((m,r)=>m+r.exercises.reduce((k,e)=>k+(e.parsed.sets||0),0),0),0);
+  return {folders,counts:{folders:folders.length,routines:folders.reduce((n,f)=>n+f.routines.length,0),exercises,sets},unparsed:parsed.unparsed||[]};
+}
+export function applyAbdominalEveryOtherDay(cycle) {
+  const warnings=[];
+  for(const folder of cycle.folders) for(const routine of folder.routines){
+    if(["B","D","F"].includes(routine.workout)){
+      const before=routine.exercises.length;
+      routine.exercises=routine.exercises.filter(e=>!/abdominal\s*(?:maquina|machine)/i.test(norm(e.exercise)));
+      if(before!==routine.exercises.length) warnings.push({week:folder.week,workout:routine.workout,removed:before-routine.exercises.length});
+    }
+  }
+  return warnings;
+}
