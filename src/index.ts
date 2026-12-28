@@ -378,7 +378,8 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
     if(cacheable){
       const cached=HEVY_READ_CACHE.get(cacheKey);
       if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
-      if(cached) HEVY_READ_CACHE.delete(cacheKey);
+      // Expired entry is kept as stale-if-error fallback (sticker/report
+      // keep working through a transient Hevy outage instead of erroring).
       const pending=HEVY_READ_IN_FLIGHT.get(cacheKey);
       if(pending) return pending;
     }
@@ -415,6 +416,17 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   })();
   if(cacheable) HEVY_READ_IN_FLIGHT.set(cacheKey,requestPromise);
   try{return await requestPromise;}
+  catch(err){
+    // Stale-if-error for cached reads (workouts/templates): transient
+    // failures (429/5xx/network) serve the last good copy; auth failures
+    // (401/403) still surface so the user reconnects instead of silently
+    // seeing old data forever.
+    if(cacheKey && err?.status!==401 && err?.status!==403){
+      const stale=HEVY_READ_CACHE.get(cacheKey);
+      if(stale) return JSON.parse(stale.value);
+    }
+    throw err;
+  }
   finally{if(cacheable&&HEVY_READ_IN_FLIGHT.get(cacheKey)===requestPromise) HEVY_READ_IN_FLIGHT.delete(cacheKey);}
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
@@ -805,7 +817,7 @@ export default {
           const timezoneOffset=Date.UTC(year,month-1,day,Number(part("hour")),Number(part("minute")),Number(part("second")))-Math.floor(now.getTime()/1000)*1000;
           const weekStart=localDate.getTime()-timezoneOffset;
           const seen=new Set(); let pageNo=1,pageCount=1,count=0;
-          while(pageNo<=pageCount&&pageNo<=30){
+          while(pageNo<=pageCount&&pageNo<=6){
             const pageResult=pageNo===1?result:await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:authHeaders});
             const batch=pageResult.workouts||[]; pageCount=Number(pageResult.page_count)||pageNo;
             for(const item of batch){
@@ -815,6 +827,9 @@ export default {
               if(Number.isFinite(timestamp)&&timestamp>=weekStart&&timestamp<weekStart+7*86400000) count++;
             }
             const oldest=batch.reduce((min,item)=>Math.min(min,Date.parse(item.start_time)||Infinity),Infinity);
+            // Weekly counter only needs this week: 6 pages = 60 workouts is
+            // far beyond any real week, and paging deeper on a huge account
+            // burns Worker subrequests for an optional counter (28/12).
             if(!batch.length||oldest<weekStart) break;
             pageNo++;
           }
@@ -1351,7 +1366,14 @@ export default {
         const message=lang==="pt"?"Sua conexão com o Hevy expirou ou foi revogada. Reconecte sua conta para continuar.":"Your Hevy connection expired or was revoked. Reconnect your account to continue.";
         return respond(page(lang,"<p class='warn'>"+message+"</p><p><a class='btn' href='/auth/login'>"+esc(t(lang,"reconnect"))+"</a></p>"),401);
       }
-      return respond(page(lang,`<p class='warn'>${esc(t(lang,"generic_error"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),502);
+      if(err?.status===403){
+        const message=lang==="pt"?"O Hevy recusou o acesso com as permissões atuais. Reconecte concedendo as permissões pedidas para continuar.":"Hevy refused access with the current permissions. Reconnect granting the requested permissions to continue.";
+        return respond(page(lang,"<p class='warn'>"+message+"</p><p><a class='btn' href='/auth/login'>"+esc(t(lang,"reconnect"))+"</a></p>"),403);
+      }
+      // Show the sanitized Hevy error detail — the bare generic message hid
+      // the real cause of the sticker failure on 28/12.
+      const detail=String(err?.message||err||"").replace(/https?:\/\/\S+/g,"").replace(/Bearer\s+\S+/gi,"").replace(/\s+/g," ").trim().slice(0,200);
+      return respond(page(lang,`<p class='warn'>${esc(t(lang,"generic_error"))}${detail?`<br><span class='small'>${esc(detail)}</span>`:""}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),502);
     }
   },
 };
