@@ -64,7 +64,10 @@ function parseMatrix(text) {
     if(!name || /^(exercicio|exercise)$/i.test(norm(name))) continue;
     for(const col of weekCols){
       const raw=clean(cells[col.col]||""); if(!raw) continue;
-      entries.push({week:col.week,workout:currentWorkout,exercise:name,prescription:raw,notes:null,source:line});
+      const noteMatches=[...raw.matchAll(/[([]([^\\])]+)[)\\]]/g)];
+      const notes=noteMatches.map(m=>clean(m[1])).join("; ")||null;
+      const prescription=raw.replace(/[([][^\\])]+[)\\]]/g," ").trim();
+      entries.push({week:col.week,workout:currentWorkout,exercise:name,prescription,notes,source:line});
     }
   }
   return {entries,unparsed,format:"matrix"};
@@ -80,7 +83,7 @@ function parseWeekBlocks(text) {
     if(!week) continue;
     const parsed=splitExerciseAndPrescription(line);
     if(parsed && workout && week<=8){
-      const rx=parseCyclePrescription(parsed.prescription);
+      const rx=parseCyclePrescription(parsed.name+" "+parsed.prescription);
       if(rx.kind==="unparsed") unparsed.push({source:line,reason:rx.error});
       else entries.push({week,workout,exercise:parsed.name,prescription:parsed.prescription,notes:parsed.notes,source:line});
     } else if(line.length>2) unparsed.push({source:line,reason:"Não foi possível identificar treino, exercício e prescrição"});
@@ -140,7 +143,7 @@ export function expandCycle(parsed, cyclePrefix="Antifofista 04") {
     const workouts=[...new Set(parsed.entries.filter(e=>e.week===week).map(e=>e.workout))].sort();
     const routines=workouts.map(workout=>{
       const exercises=parsed.entries.filter(e=>e.week===week&&e.workout===workout).map(e=>{
-        const rx=parseCyclePrescription(e.prescription);
+        const rx=parseCyclePrescription(e.exercise+" "+e.prescription);
         return {...e,parsed:rx,notes:e.notes||null};
       });
       return {workout,title:workout,exercises};
