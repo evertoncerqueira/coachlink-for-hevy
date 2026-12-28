@@ -106,3 +106,27 @@ test("PDF-like wrapped exercise names are joined to their prescription",()=>{
   const parsed=parseCycleInput(pdf);
   assert.ok(parsed.entries.some(e=>e.exercise==="Supino Inclinado Smith"));
 });
+
+
+test("restores week-specific matrix notes without shifting the next week",()=>{
+  const parsed=parseCycleInput(fixtureA);
+  const cycle=expandCycle(parsed);
+  const crossover=cycle.folders.find(f=>f.week===2).routines.find(r=>r.workout==="A").exercises.find(e=>e.exercise==="Crossover Press");
+  assert.match(crossover.notes||"",/Backoffset última série/);
+  assert.equal(crossover.prescription,"3x5a9");
+  const week3=cycle.folders.find(f=>f.week===3).routines.find(r=>r.workout==="A").exercises.find(e=>e.exercise==="Crossover Press");
+  assert.match(week3.notes||"",/Pico de contração/);
+});
+
+test("restores all 48 cardio entries in an eight-week A-F cycle",()=>{
+  const parsed=parseCycleInput(fullFixture());
+  const cycle=expandCycle(parsed);
+  assert.equal(parsed.entries.length,264);
+  assert.equal(cycle.counts.folders,8);
+  assert.equal(cycle.counts.routines,48);
+  assert.equal(cycle.counts.exercises,264);
+  const cardio=parsed.entries.filter(e=>/cardio escada/i.test(e.exercise));
+  assert.equal(cardio.length,48);
+  assert.ok(cardio.every(e=>e.prescription==="30min"));
+  assert.equal(parsed.entries.filter(e=>/abdominal máquina/i.test(e.exercise)).length,24);
+});
