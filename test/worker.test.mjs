@@ -947,3 +947,33 @@ test("oauth state: mismatch and expired state rejected with same-browser guidanc
   assert.equal((await verifyOAuthState("test-only", fresh))?.next, "/sticker");
   assert.equal(await verifyOAuthState("wrong-secret", await makeOAuthState("test-only", "/", "pt")), null);
 });
+
+test("sticker title fit: shrink, wrap 2 lines, ellipsis only as last resort (all styles)", () => {
+  const html = renderWorkoutStickerPage({ title: "Bíceps, tríceps e deltóides" }, "pt", v => String(v));
+  const script = html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1] || "";
+  // Extract the pure fit helpers from the inline runtime and exercise them directly.
+  const helpers = script.match(/const estWidth=[\s\S]*?const names=/)?.[0].replace(/const names=$/, "");
+  assert.ok(helpers, "fit helpers present");
+  const fitTitle = new Function(helpers + "; return fitTitle;")();
+  const estWidth = new Function(helpers + "; return estWidth;")();
+  // Style geometries: [maxWidth, baseSize, minSize]
+  const styles = { minimal: [924, 62, 36], athlete: [478, 82, 40], social: [928, 94, 46] };
+  for (const [style, [maxWidth, base, min]] of Object.entries(styles)) {
+    const short = fitTitle("Upper", maxWidth, base, min);
+    assert.deepEqual(short, { lines: ["Upper"], size: base }, style + " short keeps base size");
+    const long = fitTitle("Bíceps, tríceps e deltóides", maxWidth, base, min);
+    assert.ok(long.lines.length <= 2, style + " long <=2 lines");
+    assert.ok(long.lines.every(line => estWidth(line, long.size) <= maxWidth), style + " long fits width, no metric overlap");
+    assert.equal(long.lines.join(" "), "Bíceps, tríceps e deltóides", style + " long keeps full title, no ellipsis");
+    const huge = fitTitle("Treino completo de membros superiores com ênfase em peito ombros tríceps e costas ".repeat(2), maxWidth, base, min);
+    assert.ok(huge.lines.length <= 2 && huge.size === min, style + " huge at min size, <=2 lines");
+    assert.ok(huge.lines.every(line => estWidth(line, huge.size) <= maxWidth), style + " huge fits width");
+    assert.match(huge.lines[huge.lines.length - 1], /…$/, style + " huge ellipsis last resort");
+  }
+  // Athlete title is confined to the left column (metrics start at x=620).
+  assert.match(script, /titleText\(78,196,title,478,82,40\)/);
+  assert.match(script, /titleText\(78,108,title,924,62,36,900\)/);
+  assert.match(script, /titleText\(76,222,title,928,94,46\)/);
+  // Preview and PNG share the SVG; canvas height matches minimal SVG height.
+  assert.match(script, /canvas\.height=style==="social"\?1920:style==="athlete"\?760:590/);
+});

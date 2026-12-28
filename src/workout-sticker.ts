@@ -165,6 +165,41 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
         const startSvg=(w,h)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+defs+surface(w,h);
         const endSvg='</svg>';
         const metricCell=(x,y,value,name,accent=false)=>value===null||value===undefined||value===""?"":'<g>'+text(x,y,value,54,accent?"#FF7548":"#F8FAFC",900,'letter-spacing="-1"')+label(x,y+34,name)+'</g>';
+
+        // Title fit: shrink first, wrap to 2 lines, ellipsis only as last resort.
+        // Width is estimated per character class for Barlow Condensed bold so the
+        // SVG (single source for preview + PNG) never overlaps the metrics.
+        const estWidth=(value,size)=>[...String(value)].reduce((sum,ch)=>{
+          const f="iljtfI.,:;!|' ".includes(ch)?0.30:"mwMW".includes(ch)?0.74:ch>="A"&&ch<="Z"?0.58:ch>="0"&&ch<="9"?0.50:0.48;
+          return sum+f*size;
+        },0);
+        const fitTitle=(raw,maxWidth,baseSize,minSize)=>{
+          const words=String(raw||"").trim().split(/\\s+/).filter(Boolean);
+          const wrap=size=>{
+            const lines=[];let line="";
+            for(const word of words){
+              const candidate=line?line+" "+word:word;
+              if(line&&estWidth(candidate,size)>maxWidth){lines.push(line);line=word;}
+              else line=candidate;
+            }
+            if(line)lines.push(line);
+            return lines;
+          };
+          for(let size=baseSize;size>=minSize;size-=2){
+            const lines=wrap(size);
+            if(lines.length<=2&&lines.every(line=>estWidth(line,size)<=maxWidth))return{lines,size};
+          }
+          const size=minSize,lines=wrap(size).slice(0,2);
+          let last=lines[1]||lines[0]||"";
+          while(last&&estWidth(last+"…",size)>maxWidth)last=last.slice(0,-1).trimEnd();
+          if(lines.length>1)lines[1]=last+"…";else lines[0]=last+"…";
+          return{lines,size};
+        };
+        const titleText=(x,firstBaseline,raw,maxWidth,baseSize,minSize,weight=950)=>{
+          const fit=fitTitle(raw,maxWidth,baseSize,minSize);
+          const lineHeight=Math.round(fit.size*0.98);
+          return fit.lines.map((line,index)=>text(x,firstBaseline+index*lineHeight,line,fit.size,"#F8FAFC",weight,'letter-spacing="-2" data-title-line="'+index+'" data-title-size="'+fit.size+'"')).join("");
+        };
         const names=Array.isArray(data.exercises)?data.exercises:[];
         const roster=(startY,rowGap,maxItems,fontSize)=>{
           if(!names.length)return "";
@@ -192,7 +227,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           const calorieSocial=calorieText?text(82,720,calorieText,32,"#FF7548",900)+label(82,746,pt?"CALORIAS GASTAS":"CALORIES BURNED"):"";
           if(style==="minimal"){
             const w=1080,h=590;
-            return startSvg(w,h)+text(78,116,title,62,"#F8FAFC",900,'letter-spacing="-1"')+
+            return startSvg(w,h)+titleText(78,108,title,924,62,36,900)+
               (dur?text(74,258,dur,128,"#F8FAFC",950,'letter-spacing="-5"'):"")+
               label(82,294,pt?"TEMPO DE TREINO":"WORKOUT DURATION")+rule(78,344,1000,344)+
               metricCell(80,420,m.exercises,statLabels[0])+metricCell(320,420,m.sets,statLabels[1],true)+
@@ -237,7 +272,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
             return startSvg(w,h)+panel+
               text(78,76,"COACHLINK  /  ATHLETE",18,"#D7E3F1",900,'letter-spacing="4"')+
               text(1000,76,date,16,"#A9BACD",750,'text-anchor="end" letter-spacing="2"')+
-              text(78,226,title,82,"#F8FAFC",950,'letter-spacing="-3"')+
+              titleText(78,196,title,478,82,40)+
               durationParts+
               '<path d="M78 474H520" stroke="#FF7548" stroke-opacity=".8" stroke-width="2"/>'+
               '<path d="M78 488H360" stroke="#4B91FF" stroke-opacity=".8" stroke-width="2"/>'+
@@ -261,8 +296,8 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           const rosterMarkup=names.length?roster(1350,54,7,22):"";
           return startSvg(w,h)+text(76,86,"COACHLINK  /  TRAINING JOURNAL",19,"#DCE8F6",900,'letter-spacing="4"')+
             rule(76,126,1004,126,"#4B91FF",4)+rule(76,126,320,126,"#FF7548",4)+
-            text(76,250,title,94,"#F8FAFC",950,'letter-spacing="-4"')+
-            label(82,302,pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE")+
+            titleText(76,222,title,928,94,46)+
+            label(82,fitTitle(title,928,94,46).lines.length>1?368:302,pt?"TREINO CONCLUÍDO":"WORKOUT COMPLETE")+
             (dur?text(68,620,dur,208,"#F8FAFC",950,'letter-spacing="-9"')+text(82,676,pt?"TEMPO DE TREINO":"WORKOUT DURATION",18,"#4B91FF",900,'letter-spacing="4"'):"")+
             text(82,770,date,20,"#A9BACD",800,'letter-spacing="3"')+calorieSocial+rule(76,850,1004,850)+statMarkup+
             rosterMarkup+rule(76,1810,1004,1810)+
@@ -276,7 +311,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           try{
             image.decoding="async";image.src=source;await image.decode();
             const canvas=document.createElement("canvas");
-            canvas.width=1080;canvas.height=style==="social"?1920:style==="athlete"?760:560;
+            canvas.width=1080;canvas.height=style==="social"?1920:style==="athlete"?760:590;
             const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
             ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
             return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("PNG export failed")),"image/png"));
