@@ -111,7 +111,9 @@ function parseWorkoutBlocks(text) {
     if(!workout) continue;
     const parsed=splitExerciseAndPrescription(line);
     if(parsed && week<=8){
-      const rx=parseCyclePrescription(parsed.prescription);
+      // Include the exercise name when detecting duration-based prescriptions
+      // such as "Cardio Escada 30min"; the prescription tail alone has no keyword.
+      const rx=parseCyclePrescription(parsed.name+" "+parsed.prescription);
       if(rx.kind==="unparsed") unparsed.push({source:line,reason:rx.error});
       else entries.push({week,workout,exercise:parsed.name,prescription:parsed.prescription,notes:parsed.notes,source:line});
     } else if(line.length>2) unparsed.push({source:line,reason:"Linha não reconhecida como exercício"});
@@ -149,9 +151,13 @@ export function parseCycleInput(text) {
     parseWorkoutBlocks(source),
     parsePdfLike(source)
   ].filter(Boolean);
-  const parsed=candidates.reduce((best,candidate)=>
-    !best || candidate.entries.length>best.entries.length ? candidate : best, null)
-    || {entries:[],unparsed:[{source,reason:"Formato de ciclo não reconhecido"}],format:"unknown"};
+  // Prefer matrix for tabular input (cell-level notes), then PDF on ties so wrapped names are reconstructed.
+  const priority={"matrix":4,"pdf-text":3,"week-blocks":2,"workout-blocks":1};
+  const parsed=candidates.reduce((best,candidate)=> {
+    if (!best || candidate.entries.length>best.entries.length) return candidate;
+    if (candidate.entries.length===best.entries.length && (priority[candidate.format]||0)>(priority[best.format]||0)) return candidate;
+    return best;
+  }, null) || {entries:[],unparsed:[{source,reason:"Formato de ciclo não reconhecido"}],format:"unknown"};
   const valid=parsed.entries.filter(e=>e.week>=1&&e.week<=8&&/^[A-F]$/.test(e.workout));
   const invalid=parsed.entries.filter(e=>!valid.includes(e)).map(e=>({source:e.source,reason:"Semana ou treino fora do intervalo A–F / 1–8"}));
   return {...parsed,entries:valid,unparsed:[...parsed.unparsed,...invalid]};
