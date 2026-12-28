@@ -974,8 +974,13 @@ test("sticker title fit: shrink, wrap 2 lines, ellipsis only as last resort (all
   assert.match(script, /titleText\(78,196,title,478,82,40\)/);
   assert.match(script, /titleText\(78,108,title,924,62,36,900\)/);
   assert.match(script, /titleText\(76,222,title,928,94,46\)/);
-  // Preview and PNG share the SVG; canvas height matches minimal SVG height.
-  assert.match(script, /canvas\.height=style==="social"\?1920:style==="athlete"\?760:590/);
+  // Preview and PNG share the SVG; export rasterizes at 2x for story legibility.
+  assert.match(script, /const scale=2,baseHeight=style==="social"\?1920:style==="athlete"\?760:590/);
+  assert.match(script, /canvas\.width=1080\*scale;canvas\.height=baseHeight\*scale/);
+  assert.match(script, /ctx\.drawImage\(image,0,0,canvas\.width,canvas\.height\)/);
+  // Small labels bumped for readability at story size, layout unchanged.
+  assert.match(script, /athleteLabel=\(x,y,value,size=16\)/);
+  assert.match(script, /const label=\(x,y,value\)=>text\(x,y,value,20/);
 });
 
 test("pwa oauth: callback from installed app yields single-use transfer code that activates another browser", async () => {
