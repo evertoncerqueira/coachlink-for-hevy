@@ -347,6 +347,47 @@ async function openSession(secret,value){
   }catch{ return null; }
 }
 
+
+// Signed stateless OAuth state (28/12): the old flow kept state only in the
+// session cookie, so starting login in an in-app browser and finishing in
+// Safari (or a second tab overwriting the cookie) failed with "invalid
+// OAuth state". A signed, expiring state needs no cookie to verify; the
+// callback sets the session cookie in whichever browser completes it.
+const OAUTH_STATE_SEEN=new Set();
+async function oauthStateKey(secret){
+  const hash=await crypto.subtle.digest("SHA-256",enc.encode("coachlink-oauth-state:"+secret));
+  return crypto.subtle.importKey("raw",hash,{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
+}
+export async function makeOAuthState(secret,next,lang,now=Date.now()){
+  const payload=b64u(enc.encode(JSON.stringify({n:b64u(crypto.getRandomValues(new Uint8Array(16)).buffer),exp:now+10*60*1000,next:next||"/",lang:lang||"en"})).buffer);
+  const sig=await crypto.subtle.sign("HMAC",await oauthStateKey(secret),enc.encode(payload));
+  return payload+"."+b64u(sig);
+}
+export async function verifyOAuthState(secret,state,now=Date.now()){
+  try{
+    const [payload,sig]=String(state||"").split(".");
+    if(!payload||!sig) return null;
+    const ok=await crypto.subtle.verify("HMAC",await oauthStateKey(secret),unb64u(sig),enc.encode(payload));
+    if(!ok) return null;
+    const data=JSON.parse(dec.decode(unb64u(payload)));
+    if(!data.n||!(data.exp>now)) return null;
+    if(OAUTH_STATE_SEEN.has(data.n)) return null;
+    OAUTH_STATE_SEEN.add(data.n);
+    if(OAUTH_STATE_SEEN.size>500) OAUTH_STATE_SEEN.delete(OAUTH_STATE_SEEN.values().next().value);
+    return data;
+  }catch{ return null; }
+}
+
+export async function peekOAuthStateLang(secret,state){
+  try{
+    const [payload,sig]=String(state||"").split(".");
+    if(!payload||!sig) return null;
+    const ok=await crypto.subtle.verify("HMAC",await oauthStateKey(secret),unb64u(sig),enc.encode(payload));
+    if(!ok) return null;
+    const data=JSON.parse(dec.decode(unb64u(payload)));
+    return ["pt","en"].includes(data.lang)?data.lang:null;
+  }catch{ return null; }
+}
 // ---------- Hevy client ----------
 const HEVY_READ_CACHE = new Map();
 const HEVY_READ_IN_FLIGHT = new Map();
@@ -378,7 +419,8 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
     if(cacheable){
       const cached=HEVY_READ_CACHE.get(cacheKey);
       if(cached && cached.expiresAt>Date.now()) return JSON.parse(cached.value);
-      if(cached) HEVY_READ_CACHE.delete(cacheKey);
+      // Expired entry is kept as stale-if-error fallback (sticker/report
+      // keep working through a transient Hevy outage instead of erroring).
       const pending=HEVY_READ_IN_FLIGHT.get(cacheKey);
       if(pending) return pending;
     }
@@ -415,6 +457,17 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
   })();
   if(cacheable) HEVY_READ_IN_FLIGHT.set(cacheKey,requestPromise);
   try{return await requestPromise;}
+  catch(err){
+    // Stale-if-error for cached reads (workouts/templates): transient
+    // failures (429/5xx/network) serve the last good copy; auth failures
+    // (401/403) still surface so the user reconnects instead of silently
+    // seeing old data forever.
+    if(cacheKey && err?.status!==401 && err?.status!==403){
+      const stale=HEVY_READ_CACHE.get(cacheKey);
+      if(stale) return JSON.parse(stale.value);
+    }
+    throw err;
+  }
   finally{if(cacheable&&HEVY_READ_IN_FLIGHT.get(cacheKey)===requestPromise) HEVY_READ_IN_FLIGHT.delete(cacheKey);}
 }
 const stamp=tok=>({...tok,expires_at:Date.now()/1000+(+tok.expires_in||3600)-60});
@@ -735,7 +788,11 @@ export default {
 
 
       if(url.pathname==="/auth/login"&&request.method==="GET"){
-        session.oauth_state=b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
+        const nextParam=q.get("next");
+        if(nextParam&&nextParam.startsWith("/")&&!nextParam.startsWith("//")) session.afterAuth=nextParam;
+        session.oauth_state=c.sessionSecret
+          ? await makeOAuthState(c.sessionSecret,session.afterAuth||"/",lang)
+          : b64u(crypto.getRandomValues(new Uint8Array(16)).buffer);
         const extra=q.get("extra")==="modify-exercise"&&!c.scopes.includes("modify-exercise")
           ?" modify-exercise":"";
         const p=new URLSearchParams({client_id:c.clientId,redirect_uri:c.redirectUri,
@@ -743,8 +800,17 @@ export default {
         return redirect(`${c.authorizeUrl}?${p}`);
       }
       if(url.pathname==="/oauth/callback"&&request.method==="GET"){
-        if(!q.get("code")||q.get("state")!==session.oauth_state)
-          return respond(page(lang,`<p class='warn'>${esc(t(lang,"oauth_error"))}</p><p><a href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`),400);
+        const signed=c.sessionSecret?await verifyOAuthState(c.sessionSecret,q.get("state")):null;
+        const legacyOk=Boolean(session.oauth_state)&&q.get("state")===session.oauth_state;
+        if(!q.get("code")||(!signed&&!legacyOk)){
+          const errLang=(c.sessionSecret&&await peekOAuthStateLang(c.sessionSecret,q.get("state")))||lang;
+          const hint=errLang==="pt"
+            ?"Isso acontece quando o login começa num navegador e termina em outro (ex.: navegador do app → Safari), quando o link expira ou quando outra aba reinicia o login. Abra o CoachLink no navegador que você vai usar, toque em conectar e conclua sem trocar de navegador."
+            :"This happens when login starts in one browser and finishes in another (e.g. in-app browser → Safari), when the link expires, or when another tab restarts login. Open CoachLink in the browser you will use, tap connect, and finish without switching browsers.";
+          return respond(page(errLang,`<p class='warn'>${esc(t(errLang,"oauth_error"))}</p><p>${esc(hint)}</p><p><a class='btn' href='/auth/login?next=${encodeURIComponent(session.afterAuth||"/sticker")}'>${esc(t(errLang,"reconnect"))}</a></p>`),400);
+        }
+        if(signed?.next) session.afterAuth=signed.next;
+        if(signed?.lang&&["pt","en"].includes(signed.lang)) session.lang=signed.lang;
         session.tokens=await tokenRequest(c,{grant_type:"authorization_code",
           code:q.get("code"),redirect_uri:c.redirectUri});
         delete session.oauth_state;
@@ -805,7 +871,7 @@ export default {
           const timezoneOffset=Date.UTC(year,month-1,day,Number(part("hour")),Number(part("minute")),Number(part("second")))-Math.floor(now.getTime()/1000)*1000;
           const weekStart=localDate.getTime()-timezoneOffset;
           const seen=new Set(); let pageNo=1,pageCount=1,count=0;
-          while(pageNo<=pageCount&&pageNo<=30){
+          while(pageNo<=pageCount&&pageNo<=6){
             const pageResult=pageNo===1?result:await hevyRequest(`${c.apiBase}/v1/workouts?page=${pageNo}&pageSize=10`,{headers:authHeaders});
             const batch=pageResult.workouts||[]; pageCount=Number(pageResult.page_count)||pageNo;
             for(const item of batch){
@@ -815,6 +881,9 @@ export default {
               if(Number.isFinite(timestamp)&&timestamp>=weekStart&&timestamp<weekStart+7*86400000) count++;
             }
             const oldest=batch.reduce((min,item)=>Math.min(min,Date.parse(item.start_time)||Infinity),Infinity);
+            // Weekly counter only needs this week: 6 pages = 60 workouts is
+            // far beyond any real week, and paging deeper on a huge account
+            // burns Worker subrequests for an optional counter (28/12).
             if(!batch.length||oldest<weekStart) break;
             pageNo++;
           }
@@ -1351,7 +1420,14 @@ export default {
         const message=lang==="pt"?"Sua conexão com o Hevy expirou ou foi revogada. Reconecte sua conta para continuar.":"Your Hevy connection expired or was revoked. Reconnect your account to continue.";
         return respond(page(lang,"<p class='warn'>"+message+"</p><p><a class='btn' href='/auth/login'>"+esc(t(lang,"reconnect"))+"</a></p>"),401);
       }
-      return respond(page(lang,`<p class='warn'>${esc(t(lang,"generic_error"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),502);
+      if(err?.status===403){
+        const message=lang==="pt"?"O Hevy recusou o acesso com as permissões atuais. Reconecte concedendo as permissões pedidas para continuar.":"Hevy refused access with the current permissions. Reconnect granting the requested permissions to continue.";
+        return respond(page(lang,"<p class='warn'>"+message+"</p><p><a class='btn' href='/auth/login'>"+esc(t(lang,"reconnect"))+"</a></p>"),403);
+      }
+      // Show the sanitized Hevy error detail — the bare generic message hid
+      // the real cause of the sticker failure on 28/12.
+      const detail=String(err?.message||err||"").replace(/https?:\/\/\S+/g,"").replace(/Bearer\s+\S+/gi,"").replace(/\s+/g," ").trim().slice(0,200);
+      return respond(page(lang,`<p class='warn'>${esc(t(lang,"generic_error"))}${detail?`<br><span class='small'>${esc(detail)}</span>`:""}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),502);
     }
   },
 };

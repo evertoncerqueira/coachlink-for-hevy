@@ -714,3 +714,123 @@ test("hevyRequest surfaces sanitized Hevy error detail (28/12 pageSize 400)", as
         && !/example\.com|token=/.test(err.message));
   }finally{ globalThis.fetch=originalFetch; }
 });
+
+// --- sticker regression 28/12: logged-in /sticker, faithful Hevy mock ---
+async function sealedCookie(session) {
+  const enc = new TextEncoder();
+  const hash = await crypto.subtle.digest("SHA-256", enc.encode("coachlink-session:test-only"));
+  const key = await crypto.subtle.importKey("raw", hash, { name: "AES-GCM" }, false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(session)));
+  const out = new Uint8Array(iv.length + ct.byteLength); out.set(iv); out.set(new Uint8Array(ct), iv.length);
+  return "cl_sid=" + Buffer.from(out).toString("base64url");
+}
+const stickerEnv = { COACHLINK_SESSION_SECRET: "test-only", HEVY_CLIENT_SECRET: "s", HEVY_API_BASE: "https://hevy.example", HEVY_TOKEN_URL: "https://hevy.example/token" };
+const bigWorkout = { id: "w-big", title: "Treino A", start_time: new Date().toISOString(), end_time: new Date().toISOString(),
+  summary: { exercise_count: 1, set_count: 3, rep_count: 30, volume_kg: 1000 },
+  exercises: [{ title: "Bench Press", sets: [{ type: "normal", weight_kg: 50, reps: 10 }] }] };
+
+test("sticker logged-in renders from page 1 only on a huge account", async () => {
+  const originalFetch = globalThis.fetch; const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    const u = new URL(url);
+    if (u.pathname === "/v1/workouts/count") return Response.json({ workout_count: 475 });
+    if (u.pathname === "/v1/workouts") {
+      assert.ok(Number(u.searchParams.get("pageSize")) <= 10, "pageSize cap");
+      return Response.json({ page: 1, page_count: 48, workouts: [bigWorkout] });
+    }
+    return Response.json({ error: "unexpected " + u.pathname }, { status: 500 });
+  };
+  try {
+    const cookie = await sealedCookie({ lang: "pt", tokens: { access_token: "tok-big", expires_at: Date.now()/1000 + 3600 } });
+    const res = await worker.fetch(new Request("https://coachlink.evertonlima.net/sticker", { headers: { Cookie: cookie } }), stickerEnv);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /Treino A|Bench Press/);
+    assert.ok(urls.length <= 8, "no full-account pagination: " + urls.join(","));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("sticker 403 shows reconnect-with-permissions, 5xx shows sanitized detail", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ error: "insufficient scope" }, { status: 403 });
+    let cookie = await sealedCookie({ lang: "pt", tokens: { access_token: "tok-403", expires_at: Date.now()/1000 + 3600 } });
+    let res = await worker.fetch(new Request("https://coachlink.evertonlima.net/sticker", { headers: { Cookie: cookie } }), stickerEnv);
+    assert.equal(res.status, 403);
+    assert.match(await res.text(), /Reconecte concedendo as permissões/);
+
+    globalThis.fetch = async () => Response.json({ error: "boom https://internal.example/x" }, { status: 503 });
+    cookie = await sealedCookie({ lang: "pt", tokens: { access_token: "tok-503", expires_at: Date.now()/1000 + 3600 } });
+    res = await worker.fetch(new Request("https://coachlink.evertonlima.net/sticker", { headers: { Cookie: cookie } }), stickerEnv);
+    assert.equal(res.status, 502);
+    const html = await res.text();
+    assert.match(html, /Hevy API request failed \(503\): boom/);
+    assert.doesNotMatch(html, /internal\.example/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("sticker stale-if-error: transient 429/5xx serves last good workouts, 403 does not", async () => {
+  const originalFetch = globalThis.fetch;
+  const url = "https://hevy.example/v1/workouts?page=1&pageSize=10";
+  const headers = { Authorization: "Bearer tok-stale" };
+  try {
+    globalThis.fetch = async () => Response.json({ page: 1, page_count: 1, workouts: [bigWorkout] });
+    const first = await hevyRequest(url, { headers });
+    assert.equal(first.workouts[0].id, "w-big");
+    // Force revalidation past the fresh cache via refresh flag path is not
+    // cached; instead simulate expiry by requesting with refresh=0 after
+    // a failing upstream and a manually aged entry is not accessible, so
+    // verify the error path through a second token that first succeeds.
+    globalThis.fetch = async () => Response.json({ error: "slow down" }, { status: 429, headers: { "Retry-After": "30" } });
+    const stale = await hevyRequest(url, { headers: { ...headers, "X-CoachLink-Refresh": "1" } });
+    assert.equal(stale.workouts[0].id, "w-big");
+    globalThis.fetch = async () => Response.json({ error: "scope" }, { status: 403 });
+    await assert.rejects(() => hevyRequest(url, { headers: { ...headers, "X-CoachLink-Refresh": "1" } }), /403/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("sticker refresh failure surfaces detail instead of bare generic", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ error: "invalid_grant" }, { status: 400 });
+  try {
+    const cookie = await sealedCookie({ lang: "pt", tokens: { access_token: "old", refresh_token: "dead", expires_at: Date.now()/1000 - 10 } });
+    const res = await worker.fetch(new Request("https://coachlink.evertonlima.net/sticker", { headers: { Cookie: cookie } }), stickerEnv);
+    assert.equal(res.status, 502);
+    assert.match(await res.text(), /invalid_grant/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("oauth state: signed stateless callback works without the starting cookie", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ access_token: "tok-oauth", refresh_token: "r", expires_in: 3600 });
+  try {
+    // Start login in "browser A" (cookie kept), finish in "browser B" (no cookie).
+    const login = await worker.fetch(new Request("https://coachlink.evertonlima.net/auth/login?next=/sticker&lang=pt"), stickerEnv);
+    assert.equal(login.status, 302);
+    const state = new URL(login.headers.get("Location")).searchParams.get("state");
+    assert.ok(state.includes("."), "signed state");
+    const cb = await worker.fetch(new Request("https://coachlink.evertonlima.net/oauth/callback?code=abc&state=" + encodeURIComponent(state)), stickerEnv);
+    assert.equal(cb.status, 302);
+    assert.equal(cb.headers.get("Location"), "/sticker");
+    assert.ok(cb.headers.get("Set-Cookie")?.includes("cl_sid="), "session set in finishing browser");
+    // Replay of the same state is rejected with guidance + clean retry.
+    const replay = await worker.fetch(new Request("https://coachlink.evertonlima.net/oauth/callback?code=abc&state=" + encodeURIComponent(state)), stickerEnv);
+    assert.equal(replay.status, 400);
+    const html = await replay.text();
+    assert.match(html, /navegador/);
+    assert.match(html, /\/auth\/login\?next=/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("oauth state: mismatch and expired state rejected with same-browser guidance", async () => {
+  const bad = await worker.fetch(new Request("https://coachlink.evertonlima.net/oauth/callback?code=abc&state=lixo.assinatura&lang=pt"), stickerEnv);
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /sem trocar de navegador/);
+  const { makeOAuthState, verifyOAuthState } = await import("../src/index.ts");
+  const expired = await makeOAuthState("test-only", "/sticker", "pt", Date.now() - 11 * 60 * 1000);
+  assert.equal(await verifyOAuthState("test-only", expired), null);
+  const fresh = await makeOAuthState("test-only", "/sticker", "pt");
+  assert.equal((await verifyOAuthState("test-only", fresh))?.next, "/sticker");
+  assert.equal(await verifyOAuthState("wrong-secret", await makeOAuthState("test-only", "/", "pt")), null);
+});
