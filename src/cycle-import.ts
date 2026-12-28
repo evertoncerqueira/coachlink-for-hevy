@@ -169,26 +169,110 @@ function parsePdfLike(text) {
   if(result.entries.length) result.format="pdf-text";
   return result;
 }
+// Real spreadsheet copy (Antifofista planilha): single-space matrix
+// "Exercício Semana 1 ... Semana 8", loose observation lines after each
+// block, fused exercise names (following lines carry only prescriptions),
+// and trailing ABDÔMEN/Cardio sections distributed across workouts.
+const KNOWN_NAMES=["Supino Inclinado Smith","Crossover Press","Cross Over Reverso","Cross Over","Elevação Lateral Uni Cross","Elevação Lateral 45º","Desenvolvimento (H)","Tríceps Pulley","Remada Sentado aberta","Puxada Triângulo","Remada Unilateral","Crucifixo Reverso Cross","Facepull Corda","Rosca Concentrada s/ apoio","Agachamento Smith","Leg Press 45º","Cadeira extensora","Cadeira Extensora","Mesa Flexora","Sóleo","Gemeos Leg Press","Gêmeos Leg Press","Supino Inclinado Dinâmico (H)","Supino Reto Máquina","Elevação Frontal Barra","Tríceps Francês Corda","Pendlay Row","Puxada Supinada Fechada","Pulldown Corda","Rosca Direta W","Rosca Reversa Cross","Crucifixo Reverso 45º (H)","Búlgaro","Cadeira Abdutora","Cadeira Flexora","Stiff","Abdominal Máquina","Escada/Bike/Transport"];
+function segmentFusedNames(name,count){
+  const tokens=name.split(" ");
+  const known=KNOWN_NAMES.map(k=>({k,t:norm(k).split(" ")})).sort((a,b)=>b.t.length-a.t.length);
+  const memo=new Map();
+  const solve=(i,left)=>{
+    if(left===0) return i===tokens.length?[]:null;
+    if(i>=tokens.length) return null;
+    const key=i+":"+left; if(memo.has(key)) return memo.get(key);
+    let out=null;
+    for(const {k,t} of known){
+      if(norm(tokens.slice(i,i+t.length).join(" "))===t.join(" ")){
+        const rest=solve(i+t.length,left-1);
+        if(rest){out=[tokens.slice(i,i+t.length).join(" "),...rest];break;}
+      }
+    }
+    memo.set(key,out); return out;
+  };
+  return solve(0,count);
+}
+function parsePlanilhaReal(text){
+  const lines=String(text).split(/\r?\n/).map(clean).filter(Boolean);
+  const hi=lines.findIndex(l=>/^exercicio\s+semana\s*1\b/i.test(norm(l))&&/semana\s*8\b/i.test(norm(l)));
+  if(hi<0) return null;
+  const rxRe=/\d+\s*[x×]\s*\d+(?:\s*a\s*\d+)?|\d+\s*min(?:uto)?s?\b/gi;
+  const entries=[],unparsed=[];
+  let workout=null,section=null;
+  for(let i=hi+1;i<lines.length;i++){
+    const line=lines[i],n=norm(line);
+    if(n==="observacao") continue;
+    const w=workoutOf(line);
+    if(w&&n===`treino ${w.toLowerCase()}`){workout=w;section=null;continue;}
+    if(n==="abdomen"){section="abdomen";workout=null;continue;}
+    if(n==="cardio"){section="cardio";workout=null;continue;}
+    if(n==="dsdn"||n==="tsd") continue;
+    const matches=[...line.matchAll(rxRe)];
+    if(!matches.length){
+      unparsed.push({source:line,reason:"Observação da planilha sem exercício/semana — confira onde anexar"});
+      continue;
+    }
+    const name=clean(line.slice(0,matches[0].index));
+    const rows=[matches.map(m=>clean(m[0]).replace(/\s+/g,""))];
+    // Fused names: following lines carry only prescriptions.
+    while(i+1<lines.length){
+      const next=lines[i+1],nm=[...next.matchAll(rxRe)];
+      if(!nm.length||clean(next.slice(0,nm[0].index))) break;
+      rows.push(nm.map(m=>clean(m[0]).replace(/\s+/g,""))); i++;
+    }
+    let names=[name];
+    if(rows.length>1){
+      names=segmentFusedNames(name,rows.length)||[name];
+      if(names.length!==rows.length){
+        unparsed.push({source:line,reason:`Nomes fundidos não separados (${rows.length} exercícios): ${name}`});
+        continue;
+      }
+    }
+    names.forEach((exercise,ri)=>{
+      const prescriptions=rows[ri];
+      if(section==="abdomen"){
+        prescriptions.slice(0,8).forEach((p,wi)=>{
+          for(const wk of ["A","C","E"]) entries.push({week:wi+1,workout:wk,exercise,prescription:p,notes:"DSDN",source:line});
+        });
+      }else if(section==="cardio"){
+        prescriptions.slice(0,8).forEach((p,wi)=>{
+          for(const wk of ["A","B","C","D","E","F"]) entries.push({week:wi+1,workout:wk,exercise:"Cardio Escada",prescription:p,notes:"Escada/Bike/Transport · TSD",source:line});
+        });
+      }else if(workout){
+        prescriptions.slice(0,8).forEach((p,wi)=>{
+          entries.push({week:wi+1,workout,exercise,prescription:p,notes:null,source:line});
+        });
+      }else{
+        unparsed.push({source:line,reason:"Exercício fora de Treino A–F/ABDÔMEN/Cardio"});
+      }
+    });
+  }
+  return entries.length?{entries,unparsed,format:"planilha-real"}:null;
+}
 export function parseCycleInput(text) {
   const source=String(text??"");
   if(!source.trim()) return {format:"empty",entries:[],unparsed:[{source:"",reason:"Entrada vazia"}]};
   // Evaluate all supported formats; a partial/empty parse must not hide
   // a better interpretation (notably workout blocks without week labels).
   const candidates=[
+    parsePlanilhaReal(source),
     parseMatrix(source),
     parseWeekBlocks(source),
     parseWorkoutBlocks(source),
     parsePdfLike(source)
   ].filter(Boolean);
   // Prefer matrix for tabular input (cell-level notes), then PDF on ties so wrapped names are reconstructed.
-  const priority={"matrix":4,"pdf-text":3,"week-blocks":2,"workout-blocks":1};
+  const priority={"planilha-real":5,"matrix":4,"pdf-text":3,"week-blocks":2,"workout-blocks":1};
   const parsed=candidates.reduce((best,candidate)=> {
     if (!best || candidate.entries.length>best.entries.length) return candidate;
     if (candidate.entries.length===best.entries.length && (priority[candidate.format]||0)>(priority[best.format]||0)) return candidate;
     return best;
   }, null) || {entries:[],unparsed:[{source,reason:"Formato de ciclo não reconhecido"}],format:"unknown"};
-  // Recover duration-based cardio independently of candidate-format selection.
+  // Recover duration-based cardio independently of candidate-format selection
+  // (planilha-real already distributes its Cardio section).
   let cardioWeek=1,cardioWorkout=null;
+  if(parsed.format!=="planilha-real")
   for(const line of source.split(/\r?\n/).map(clean).filter(Boolean)){
     const detectedWeek=weekOf(line);
     if(detectedWeek && /semana|week/i.test(norm(line))){cardioWeek=detectedWeek;cardioWorkout=workoutOf(line)||null;continue;}

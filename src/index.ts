@@ -10,7 +10,7 @@ import { parseCycleInput, expandCycle, applyAbdominalEveryOtherDay, importCycleB
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
 // Sessions: AES-GCM-encrypted HttpOnly cookie (Workers are stateless).
 
-const MOCK_TITLES = ["Abdominal (Máquina)","Afundo No Smith","Agachamento Hack (Máquina)","Cadeira Abdutora (Máquina)","Cadeira Extensora (Máquina)","Cadeira Flexora (Máquina)","Crossover na Polia","Crucifixo (Máquina)","Crucifixo Inclinado Máquina","Crucifixo Invertido (Cabo)","Crucifixo Invertido (Halter)","Desenvolvimento Arnold (Halter)","Desenvolvimento Militar (Halter)","Elevação Frontal C/ Arco","Elevação Lateral Sentado (Halter)","Elevação Lateral Unilateral (Cabo)","Elevação Pélvica (Barra)","Encolhimento (Halter)","Hex Press Inclinado (H)","Leg Press 45º (Máquina)","Mesa Flexora (Máquina)","Panturrilha em Pé (Máquina)","Panturrilha no Leg Press","Puxada Alta (Cabo)","Puxada Unilateral diagonal","Remada Curvada (Barra)","Remada Meadows (Barra)","Remada Sentada com Pegada Aberta (Cabo)","Remada Serrote (Halter)","Rosca Direta (Cabo)","Rosca Martelo (Halter)","Rosca Scott (Máquina)","Stiff Halteres","Supino Inclinado (Halter)","Supino Reto (Halter)","Tríceps Coice (Cabo)","Tríceps na Polia com Corda","Incline Bench Press (Smith Machine)","Bench Press (Cable)","Cable Fly Crossovers","Lateral Raise (Dumbbell)","Shoulder Press (Dumbbell)","Triceps Pushdown","Crunch (Machine)","Stair Machine (Steps)","Stair Machine (Floors)","Cycling","Elliptical Trainer","Incline Bench Press (Dumbbell)","Bench Press (Barbell)","Bench Press (Dumbbell)"];
+const MOCK_TITLES = ["Abdominal (Máquina)","Afundo No Smith","Agachamento Hack (Máquina)","Cadeira Abdutora (Máquina)","Cadeira Extensora (Máquina)","Cadeira Flexora (Máquina)","Crossover na Polia","Crucifixo (Máquina)","Crucifixo Inclinado Máquina","Crucifixo Invertido (Cabo)","Crucifixo Invertido (Halter)","Desenvolvimento Arnold (Halter)","Desenvolvimento Militar (Halter)","Elevação Frontal C/ Arco","Elevação Lateral Sentado (Halter)","Elevação Lateral Unilateral (Cabo)","Elevação Pélvica (Barra)","Encolhimento (Halter)","Hex Press Inclinado (H)","Leg Press 45º (Máquina)","Mesa Flexora (Máquina)","Panturrilha em Pé (Máquina)","Panturrilha no Leg Press","Puxada Alta (Cabo)","Puxada Unilateral diagonal","Remada Curvada (Barra)","Remada Meadows (Barra)","Remada Sentada com Pegada Aberta (Cabo)","Remada Serrote (Halter)","Rosca Direta (Cabo)","Rosca Martelo (Halter)","Rosca Scott (Máquina)","Stiff Halteres","Supino Inclinado (Halter)","Supino Reto (Halter)","Tríceps Coice (Cabo)","Tríceps na Polia com Corda","Incline Bench Press (Smith Machine)","Bench Press (Cable)","Cable Fly Crossovers","Lateral Raise (Dumbbell)","Shoulder Press (Dumbbell)","Triceps Pushdown","Crunch (Machine)","Stair Machine (Steps)","Stair Machine (Floors)","Cycling","Elliptical Trainer","Incline Bench Press (Dumbbell)","Bench Press (Barbell)","Bench Press (Dumbbell)","Seated Cable Row - Bar Wide Grip","Lat Pulldown - Close Grip (Cable)","Single Arm Cable Row","Rear Delt Reverse Fly (Cable)","Rear Delt Reverse Fly (Dumbbell)","Face Pull","Chest Press (Machine)","Lateral Raise (Cable)","Front Raise (Barbell)","Triceps Extension (Cable)","Reverse Grip Lat Pulldown (Cable)","Straight Arm Lat Pulldown (Cable)","EZ Bar Biceps Curl","Reverse Grip Cable Curl","Squat (Smith Machine)","Leg Press (Machine)","Leg Extension (Machine)","Lying Leg Curl (Machine)","Seated Calf Raise","Calf Extension (Machine)","Hip Abduction (Machine)","Seated Leg Curl (Machine)","Romanian Deadlift (Barbell)","Bulgarian Split Squat","Bent Over Row (Barbell)","Concentration Curl"];
 
 // PT coach names -> Hevy catalog titles. The official Hevy catalog is in
 // English (is_custom:false); a user's own custom exercises (is_custom:true)
@@ -151,6 +151,25 @@ const ALIASES = {
   "soleo":["Seated Calf Raise","Panturrilha Sentado"],
   "pendlay row":["Bent Over Row (Barbell)","Remada Curvada (Barra)"],
   "bulgaro":["Bulgarian Split Squat","Agachamento Búlgaro"],
+  // Antifofista planilha real names (28/12/2026)
+  "remada sentado aberta":["Seated Cable Row - Bar Wide Grip","Seated Cable Row","Remada Sentada (Cabo)"],
+  "remada sentado":["Seated Cable Row","Remada Sentada (Cabo)"],
+  "puxada triangulo":["Lat Pulldown - Close Grip (Cable)","Lat Pulldown (Cable)","Puxada Triângulo"],
+  "remada unilateral":["Single Arm Cable Row","Dumbbell Row","Remada Unilateral (Halter)"],
+  "crucifixo reverso cross":["Rear Delt Reverse Fly (Cable)","Crucifixo Invertido (Cabo)"],
+  "crucifixo reverso 45":["Rear Delt Reverse Fly (Dumbbell)","Crucifixo Invertido (Halter)"],
+  "crucifixo reverso":["Rear Delt Reverse Fly (Dumbbell)","Rear Delt Reverse Fly (Cable)","Crucifixo Invertido (Halter)"],
+  "facepull corda":["Face Pull","Face Pull (Corda)"],
+  "facepull":["Face Pull"],
+  "supino inclinado dinamico":["Incline Bench Press (Dumbbell)","Supino Inclinado (Halter)"],
+  "cross over reverso":["Rear Delt Reverse Fly (Cable)","Crucifixo Invertido (Cabo)"],
+  "elevacao lateral uni cross":["Lateral Raise (Cable)","Elevação Lateral Unilateral (Cabo)"],
+  "elevacao frontal barra":["Front Raise (Barbell)","Front Raise (Dumbbell)"],
+  "triceps frances corda":["Triceps Extension (Cable)","Tríceps Francês (Corda)"],
+  "puxada supinada fechada":["Reverse Grip Lat Pulldown (Cable)","Puxada Supinada"],
+  "pulldown corda":["Straight Arm Lat Pulldown (Cable)","Pulldown (Corda)"],
+  "rosca direta w":["EZ Bar Biceps Curl","Bicep Curl (Barbell)","Rosca Direta (Barra W)"],
+  "rosca reversa cross":["Reverse Grip Cable Curl","Bicep Curl (Cable)","Rosca Reversa (Cabo)"],
   // EN coach names -> official titles (PT fallback for mock/PT catalogs)
   "bench press":["Bench Press (Barbell)","Bench Press (Dumbbell)","Supino Reto (Halter)"],
   "incline bench press":["Incline Bench Press (Barbell)","Incline Bench Press (Dumbbell)","Supino Inclinado (Halter)"],
@@ -1042,7 +1061,7 @@ export default {
       if(url.pathname==="/cycle"&&request.method==="GET"){
         const pt=lang==="pt";
         return respond(page(lang,`<h2>${pt?"Importar ciclo completo":"Import full cycle"}</h2>
-        <p>${pt?"Cole todas as semanas (matriz da planilha, blocos por semana/treino ou texto de outra IA). Você revisa a árvore pastas → rotinas → exercícios antes de criar qualquer coisa.":"Paste every week (spreadsheet matrix, week/workout blocks, or AI-separated text). Review folders → routines → exercises before creating anything."}</p>
+        <p>${pt?"<strong>Jeito mais fácil:</strong> copie a planilha inteira do Antifofista (Exercício · Semana 1–8 · Treinos A–F · ABDÔMEN · Cardio) e cole aqui de uma vez — nomes fundidos e observações soltas são tratados, e o preview mostra pastas → rotinas → exercícios antes de criar. Confira os contadores (ex.: 8 pastas · 48 rotinas). Prefere uma semana por vez? Cole tudo igual e desmarque as outras semanas no preview.":"<strong>Easiest:</strong> copy the whole spreadsheet (Exercise · Weeks 1–8 · Workouts A–F · ABS · Cardio) and paste it at once — fused names and loose notes are handled, and the preview shows folders → routines → exercises before creating. Check the counters (e.g. 8 folders · 48 routines). Prefer one week at a time? Paste everything anyway and uncheck the other weeks in the preview."}</p>
         ${c.mockMode?`<p class="banner">${esc(t(lang,"mock_banner"))}</p>`:(!session.tokens?`<p class="banner">${esc(t(lang,"connect_banner"))} <a href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`:"")}
         <form method='post' action='/cycle/preview'>${csrfField}
         <label>${pt?"Prefixo das pastas":"Folder prefix"}</label>
