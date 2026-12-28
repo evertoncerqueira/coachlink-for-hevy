@@ -581,13 +581,24 @@ test("cycle import runs one week per request under the subrequest budget (28/12 
         :Array.from({length:100},(_,i)=>({id:`filler-${page}-${i}`,title:`Filler ${page} ${i}`,is_custom:false}));
       return jsonRes({exercise_templates:templates,page_count:6});
     }
-    if(u.pathname==="/v1/routine_folders"&&method==="GET") return jsonRes({routine_folders:folders,page_count:1});
+    // Faithful Hevy pageSize caps (28/12 regression): routines/folders max
+    // 10, templates max 100; exceeding is a hard 400, not a clamp.
+    if(method==="GET"&&u.searchParams.has("pageSize")){
+      const cap=u.pathname==="/v1/exercise_templates"?100:10;
+      if(+u.searchParams.get("pageSize")>cap)
+        return jsonRes({error:`pageSize must be less than or equal to ${cap}`},400);
+    }
+    const paginate=(items,key)=>{
+      const page=+u.searchParams.get("page")||1,size=+u.searchParams.get("pageSize")||10;
+      return jsonRes({[key]:items.slice((page-1)*size,page*size),page,page_count:Math.max(1,Math.ceil(items.length/size))});
+    };
+    if(u.pathname==="/v1/routine_folders"&&method==="GET") return paginate(folders,"routine_folders");
     if(u.pathname==="/v1/routine_folders"&&method==="POST"){
       const title=JSON.parse(init.body).routine_folder.title;
       const folder={id:folders.length+1,title};folders.push(folder);
       return jsonRes({routine_folder:folder});
     }
-    if(u.pathname==="/v1/routines"&&method==="GET") return jsonRes({routines,page_count:1});
+    if(u.pathname==="/v1/routines"&&method==="GET") return paginate(routines,"routines");
     if(u.pathname==="/v1/routines"&&method==="POST"){
       const routine=JSON.parse(init.body).routine;
       routines.push({id:routines.length+1,title:routine.title,folder_id:routine.folder_id});
@@ -688,4 +699,18 @@ test("cycle import shows immediate loading, spinner, bar and streams routine pro
   assert.equal(events.at(-1).type,"done");
   assert.equal(events.at(-1).dry_run,true);
   assert.equal(events.at(-1).routines,2);
+});
+
+test("hevyRequest surfaces sanitized Hevy error detail (28/12 pageSize 400)", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(
+    JSON.stringify({error:"pageSize must be less than or equal to 10 https://example.com/secret?token=abc"}),
+    {status:400,headers:{"Content-Type":"application/json"}});
+  try{
+    await assert.rejects(
+      hevyRequest("https://hevy.example/v1/routines?page=1&pageSize=100"),
+      err=>err.status===400
+        && /pageSize must be less than or equal to 10/.test(err.message)
+        && !/example\.com|token=/.test(err.message));
+  }finally{ globalThis.fetch=originalFetch; }
 });

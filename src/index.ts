@@ -399,7 +399,13 @@ export async function hevyRequest(url,{method="GET",headers={},body=null}={}){
     }
     const text=await resp.text();
     let json={}; try{ json=text?JSON.parse(text):{}; }catch{ /* non-JSON */ }
-    if(!resp.ok){ const err=new Error(`Hevy API request failed (${resp.status})`); err.status=resp.status; err.retryAfter=resp.headers.get("Retry-After"); throw err; }
+    if(!resp.ok){
+      // Surface Hevy's own error detail (sanitized, truncated) — a bare
+      // "400" hid the pageSize cap on 28/12 and cost a full import attempt.
+      const rawDetail=String(json?.error||json?.message||"").replace(/https?:\/\/\S+/g,"").replace(/\s+/g," ").trim().slice(0,160);
+      const err=new Error(`Hevy API request failed (${resp.status})${rawDetail?": "+rawDetail:""}`);
+      err.status=resp.status; err.detail=rawDetail||null; err.retryAfter=resp.headers.get("Retry-After"); throw err;
+    }
     if(text&&!Object.keys(json).length) json={_raw:text.trim()};
     if(cacheKey){
       HEVY_READ_CACHE.set(cacheKey,{value:JSON.stringify(json),expiresAt:Date.now()+workoutCacheTtl()});
@@ -462,10 +468,14 @@ async function reportExerciseData(c,tokens,workouts){
   }
   return {templates,historyMaxLoads:{}};
 }
+// Hevy pageSize caps: routines/routine_folders max 10, exercise_templates
+// max 100. Exceeding a cap is a hard 400 ("pageSize must be less than or
+// equal to 10"), not a clamp — pageSize=100 here failed all 6 routines of
+// week 1 on 28/12 before any create was attempted.
 async function routineFolders(c,tokens){
   const folders=[]; let page=1;
   while(true){
-    const resp=await hevyRequest(`${c.apiBase}/v1/routine_folders?page=${page}&pageSize=100`,
+    const resp=await hevyRequest(`${c.apiBase}/v1/routine_folders?page=${page}&pageSize=10`,
       {headers:{Authorization:`Bearer ${tokens.access_token}`}});
     folders.push(...(resp.routine_folders||[]));
     if(page>=(+resp.page_count||1)) return folders;
@@ -1234,7 +1244,7 @@ export default {
           listRoutines:async()=>{
             const out=[]; let pageNo=1;
             while(true){
-              const resp=await hevyRequest(`${c.apiBase}/v1/routines?page=${pageNo}&pageSize=100`,{headers:auth});
+              const resp=await hevyRequest(`${c.apiBase}/v1/routines?page=${pageNo}&pageSize=10`,{headers:auth});
               out.push(...(resp.routines||[]));
               if(pageNo>=(+resp.page_count||1)) return out;
               pageNo++;
