@@ -108,7 +108,7 @@ function parseWeekBlocks(text) {
   for(const line of lines){
     const w=weekOf(line); if(w && /semana|week/i.test(norm(line))){week=w;workout=workoutOf(line)||null;continue;}
     const t=workoutOf(line); if(t){workout=t;continue;}
-    if(/^exercicio\b/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
+    if(/^exercicio\s*(semana|week)?\s*\d*\s*$/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
     if(!week) continue;
     const durationLine=line.match(/^(.*?)\s+(\d+)\s*(min(?:uto)?s?)\b(.*)$/i);
     if(durationLine && workout && week<=8 && /\b(?:cardio|escada|bike|bicicleta|transport)\b/i.test(durationLine[1])){
@@ -131,7 +131,7 @@ function parseWorkoutBlocks(text) {
   for(const line of lines){
     const w=weekOf(line); if(w && /semana|week/i.test(norm(line))){week=w;workout=workoutOf(line)||null;continue;}
     const t=workoutOf(line); if(t){workout=t;continue;}
-    if(/^exercicio\b/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
+    if(/^exercicio\s*(semana|week)?\s*\d*\s*$/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
     if(!workout) continue;
     const durationLine=line.match(/^(.*?)\s+(\d+)\s*(min(?:uto)?s?)\b(.*)$/i);
     if(durationLine && week<=8 && /\b(?:cardio|escada|bike|bicicleta|transport)\b/i.test(durationLine[1])){
@@ -156,7 +156,7 @@ function parsePdfLike(text) {
   const joined=[];
   let pendingName="";
   for(const line of normalized){
-    if(weekOf(line) || workoutOf(line) || /^exercicio\b/i.test(norm(line))){
+    if(weekOf(line) || workoutOf(line) || /^exercicio\s*(semana|week)?\s*\d*\s*$/i.test(norm(line))){
       if(pendingName) joined.push(pendingName);
       pendingName=""; joined.push(line); continue;
     }
@@ -268,7 +268,7 @@ export async function importCycleBatch(cycle, adapter, options={}) {
       folderReport.folderId=folderId;
       for(const routine of folder.routines){
         routineIndex++;
-        const title=routine.title;
+        const title=folderId==null?`${folder.name} - ${routine.title}`:routine.title;
         try{
           const existingRoutines=await retry(()=>adapter.listRoutines(folderId));
           const duplicate=existingRoutines.find(r=>norm(r.title)===norm(title) && String(r.folder_id??r.folder?.id??"")===String(folderId));
@@ -276,7 +276,7 @@ export async function importCycleBatch(cycle, adapter, options={}) {
             folderReport.skipped++;report.skipped++;
             folderReport.items.push({title,status:"skipped",reason:"Rotina já existe nesta pasta",id:duplicate.id});
           }else{
-            await retry(()=>adapter.createRoutine({...routine,folder_id:folderId}));
+            await retry(()=>adapter.createRoutine({...routine,title,folder_id:folderId}));
             folderReport.created++;report.created++;
             folderReport.items.push({title,status:"created"});
           }

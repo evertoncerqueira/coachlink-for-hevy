@@ -470,3 +470,30 @@ test("sticker counters remain safely omitted when Hevy counter reads are unavail
   const html = renderWorkoutStickerPage(workout, "pt", value => String(value));
   assert.match(html, /"counters":\{"weekly":null,"lifetime":null\}/);
 });
+
+test("full-cycle import: page, preview tree and mock dry-run", async () => {
+  const pageRes = await req("/cycle?lang=pt");
+  assert.equal(pageRes.status, 200);
+  const html = await pageRes.text();
+  assert.match(html, /Importar ciclo completo/);
+  const csrf = html.match(/name='csrf' value='([^']+)'/)[1];
+  const cookie = pageRes.headers.get("set-cookie").split(";")[0];
+  const text = "Semana 1\nTREINO A\nSupino Inclinado Smith 3x8a12\nAbdominal Máquina 3x12\nCardio Escada 30min\nTREINO B\nRemada Sentada 3x8a12\nAbdominal Máquina 3x12\nSemana 2\nTREINO A\nSupino Inclinado Smith 3x5a9 (Backoffset última série)";
+  const post = (path, fields) => req(path, { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ csrf, prefix: "Antifofista 04", text, ...fields }) });
+  const preview = await post("/cycle/preview", {});
+  assert.equal(preview.status, 200);
+  const previewHtml = await preview.text();
+  assert.match(previewHtml, /Antifofista 04 s01/);
+  assert.match(previewHtml, /Antifofista 04 s02/);
+  assert.match(previewHtml, /Backoffset última série/);
+  assert.match(previewHtml, /removido de B\/D\/F/);
+  const dry = await post("/cycle/import", { week: "1" });
+  assert.equal(dry.status, 200);
+  const dryHtml = await dry.text();
+  assert.match(dryHtml, /1<\/strong> pastas/);
+  assert.match(dryHtml, /duration_seconds/);
+  const noWeek = await post("/cycle/import", {});
+  assert.equal(noWeek.status, 400);
+});
