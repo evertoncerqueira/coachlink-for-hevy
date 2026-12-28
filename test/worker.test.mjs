@@ -701,20 +701,6 @@ test("cycle import shows immediate loading, spinner, bar and streams routine pro
   assert.equal(events.at(-1).routines,2);
 });
 
-test("hevyRequest surfaces sanitized Hevy error detail (28/12 pageSize 400)", async () => {
-  const originalFetch=globalThis.fetch;
-  globalThis.fetch=async()=>new Response(
-    JSON.stringify({error:"pageSize must be less than or equal to 10 https://example.com/secret?token=abc"}),
-    {status:400,headers:{"Content-Type":"application/json"}});
-  try{
-    await assert.rejects(
-      hevyRequest("https://hevy.example/v1/routines?page=1&pageSize=100"),
-      err=>err.status===400
-        && /pageSize must be less than or equal to 10/.test(err.message)
-        && !/example\.com|token=/.test(err.message));
-  }finally{ globalThis.fetch=originalFetch; }
-});
-
 test("cycle import on a huge account stays bounded (28/12 third failure)", async () => {
   const env={COACHLINK_MOCK_MODE:"0",COACHLINK_SESSION_SECRET:"test-big",HEVY_CLIENT_SECRET:"test-client-secret"};
   const originalFetch=globalThis.fetch;
@@ -826,4 +812,18 @@ test("loading overlay covers JS, no-JS and continue paths", async () => {
   assert.match(multiHtml,/data-loading='Cadastrando semana 2…'/);
   assert.match(multiHtml,/Continuar: importar semana 2/);
   assert.match(multiHtml,/name='template_ids'/);
+});
+
+test("hevyRequest surfaces sanitized Hevy error detail (28/12 pageSize 400)", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(
+    JSON.stringify({error:"pageSize must be less than or equal to 10 https://example.com/secret?token=abc"}),
+    {status:400,headers:{"Content-Type":"application/json"}});
+  try{
+    await assert.rejects(
+      hevyRequest("https://hevy.example/v1/routines?page=1&pageSize=100"),
+      err=>err.status===400
+        && /pageSize must be less than or equal to 10/.test(err.message)
+        && !/example\.com|token=/.test(err.message));
+  }finally{ globalThis.fetch=originalFetch; }
 });
