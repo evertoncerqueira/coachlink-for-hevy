@@ -239,9 +239,9 @@ test("week-by-week batches stay far below the Worker subrequest budget",async()=
       createRoutine:count(async r=>{routines.push({title:r.title,folder_id:r.folder_id});}),
     },{selectedWeeks:[week],onProgress:p=>progress.push(p)});
     assert.equal(report.created,6);
-    // 1 folder list + 1 folder create + 1 routines list + 6 routine creates.
-    // Routines are listed once per week, never once per routine.
-    assert.equal(calls,9,`week ${week} subrequests`);
+    // 1 folder list + 1 folder create + 6 routine creates. A just-created
+    // folder is empty, so routines are not listed at all (28/12 fix).
+    assert.equal(calls,8,`week ${week} subrequests`);
     assert.deepEqual(progress.map(p=>p.title),["A","B","C","D","E","F"]);
     assert.equal(progress.at(-1).routine,6);assert.equal(progress.at(-1).routines,6);
     assert.ok(calls<50);
@@ -256,4 +256,29 @@ test("week-by-week batches stay far below the Worker subrequest budget",async()=
   const reason=cleanErrorReason(new Error("Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits"),"pt");
   assert.doesNotMatch(reason,/https?:\/\//);
   assert.match(reason,/retome a importação/);
+});
+
+test("client state resume lists nothing; partial scans are reported, not hidden",async()=>{
+  const cycle={folders:[{week:1,name:"Antifofista 04 s01",routines:[{title:"A"},{title:"B"}]}]};
+  // Resume with folder id + done titles: zero listing calls.
+  let lists=0;
+  const resumed=await importCycleBatch(cycle,{
+    findFolder:async()=>{lists++;throw new Error("must not scan");},
+    createFolder:async()=>{throw new Error("must not create");},
+    listRoutines:async()=>{lists++;throw new Error("must not scan");},
+    createRoutine:async()=>{throw new Error("must not create");},
+  },{knownState:{1:{folderId:42,doneTitles:["A","B"]}}});
+  assert.equal(lists,0);assert.equal(resumed.skipped,2);assert.equal(resumed.created,0);
+  assert.equal(resumed.folders[0].duplicateCheck,"client-state");
+  // Truncated bounded scans: proceeds, but flags partial checks.
+  const partial=await importCycleBatch(cycle,{
+    findFolder:async()=>({id:null,truncated:true}),
+    createFolder:async()=>77,
+    listRoutines:async()=>{throw new Error("fresh folder must not list routines");},
+    createRoutine:async()=>({routine:{id:1}}),
+  });
+  assert.equal(partial.created,2);
+  assert.equal(partial.folders[0].folderCheck,"partial");
+  assert.equal(partial.folders[0].duplicateCheck,"fresh-folder");
+  assert.deepEqual(partial.folders[0].doneTitles,["A","B"]);
 });
