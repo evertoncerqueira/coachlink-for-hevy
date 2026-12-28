@@ -12,6 +12,16 @@ const workoutOf = value => {
 const splitCells = line => {
   if (line.includes("\t")) return line.split("\t").map(clean);
   if (line.includes("|")) return line.split("|").map(clean).filter((v,i,a)=>!(i===0&&v==="")&&!(i===a.length-1&&v===""));
+  if (line.includes(",")) {
+    const cells=[]; let cell="",quoted=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(ch==='"'){if(quoted&&line[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
+      else if(ch===","&&!quoted){cells.push(clean(cell));cell="";}
+      else cell+=ch;
+    }
+    cells.push(clean(cell)); return cells;
+  }
   // Fixed-width PDF extraction: columns are separated by 2+ spaces.
   return line.trim().split(/\s{2,}/).map(clean);
 };
