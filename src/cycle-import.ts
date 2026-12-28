@@ -125,10 +125,13 @@ function parsePdfLike(text) {
   const joined=[];
   let pendingName="";
   for(const line of normalized){
-    const hasPrescription=/(?:\d+\s*x\s*\d+|\d+\s*min)/i.test(line);
-    if(!hasPrescription){ pendingName=clean(pendingName+" "+line); continue; }
-    joined.push(clean(pendingName+" "+line));
-    pendingName="";
+    if(weekOf(line) || workoutOf(line) || /^exercicio\\b/i.test(norm(line))){
+      if(pendingName) joined.push(pendingName);
+      pendingName=""; joined.push(line); continue;
+    }
+    const hasPrescription=/(?:\\d+\\s*x\\s*\\d+|\\d+\\s*min)/i.test(line);
+    if(hasPrescription){ joined.push(clean(pendingName+" "+line)); pendingName=""; }
+    else pendingName=clean(pendingName+" "+line);
   }
   if(pendingName) joined.push(pendingName);
   const result=parseWeekBlocks(joined.join("\n"));
@@ -140,11 +143,9 @@ export function parseCycleInput(text) {
   if(!source.trim()) return {format:"empty",entries:[],unparsed:[{source:"",reason:"Entrada vazia"}]};
   let parsed=parseMatrix(source);
   if(!parsed) parsed=parseWeekBlocks(source);
-  if(!parsed.entries.length) {
-    const pdf=parsePdfLike(source);
-    if(pdf.entries.length) parsed=pdf;
-  }
-  if(!parsed.entries.length) parsed=parseWorkoutBlocks(source);
+  const pdf=parsePdfLike(source);
+  if(pdf.entries.length > (parsed?.entries?.length || 0)) parsed=pdf;
+  if(!parsed) parsed=parseWorkoutBlocks(source);
   const valid=parsed.entries.filter(e=>e.week>=1&&e.week<=8&&/^[A-F]$/.test(e.workout));
   const invalid=parsed.entries.filter(e=>!valid.includes(e)).map(e=>({source:e.source,reason:"Semana ou treino fora do intervalo A–F / 1–8"}));
   return {...parsed,entries:valid,unparsed:[...parsed.unparsed,...invalid]};
