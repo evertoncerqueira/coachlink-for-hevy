@@ -130,3 +130,81 @@ test("restores all 48 cardio entries in an eight-week A-F cycle",()=>{
   assert.ok(cardio.every(e=>e.prescription==="30min"));
   assert.equal(parsed.entries.filter(e=>/abdominal máquina/i.test(e.exercise)).length,24);
 });
+
+test("real Antifofista planilha copy: 8 folders, 48 routines, 360 exercises",()=>{
+  const parsed=parseCycleInput(`Exercício Semana 1 Semana 2 Semana 3 Semana 4 Semana 5 Semana 6 Semana 7 Semana 8
+Observação
+Treino A
+Supino Inclinado Smith 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Crossover Press 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Cross Over 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Elevação Lateral 45º 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Desenvolvimento (H) 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Tríceps Pulley 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Backoffset última série
+Pico de contração 1"
+Backoffset última série
+Treino B
+Remada Sentado aberta 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Puxada Triângulo 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Remada Unilateral 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Crucifixo Reverso Cross 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Facepull Corda 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Rosca Concentrada s/ apoio 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Pico de contração 2"
+Pico de contração 2"
+Treino C
+Agachamento Smith 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Leg Press 45º Cadeira extensora 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Mesa Flexora Sóleo 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Gemeos Leg Press 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Treino D
+Supino Inclinado Dinâmico (H) 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Supino Reto Máquina 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Cross Over Reverso 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Elevação Lateral Uni Cross 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Elevação Frontal Barra 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Tríceps Francês Corda 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Pausa Excêntrica 1"
+Polia na altura da cintura
+Pronada
+Treino E
+Pendlay Row 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Puxada Supinada Fechada 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Pulldown Corda 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Rosca Direta W 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Rosca Reversa Cross 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Crucifixo Reverso 45º (H) 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Treino F
+Búlgaro Cadeira Abdutora Cadeira Flexora Stiff 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Cadeira Extensora 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Gêmeos Leg Press 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5
+Alongamento após cada série
+ABDÔMEN
+Abdominal Máquina 3x15 3x15 3x15 3x15 3x15 3x15 3x15 3x15 DSDN
+Cardio
+Escada/Bike/Transport 30 min 30 min 30 min 30 min 30 min 30 min 30 min 30 min
+TSD`);
+  const cycle=expandCycle(parsed);
+  assert.equal(parsed.format,"planilha-real");
+  assert.deepEqual([cycle.counts.folders,cycle.counts.routines,cycle.counts.exercises],[8,48,360]);
+  assert.equal(parsed.entries.filter(e=>/abdominal/i.test(e.exercise)).length,24);
+  assert.ok(parsed.entries.filter(e=>/abdominal/i.test(e.exercise)).every(e=>["A","C","E"].includes(e.workout)&&e.prescription==="3x15"));
+  assert.equal(parsed.entries.filter(e=>/cardio escada/i.test(e.exercise)).length,48);
+  const wk1=cycle.folders[0].routines;
+  assert.deepEqual(wk1.find(r=>r.workout==="C").exercises.map(e=>e.exercise),
+    ["Agachamento Smith","Leg Press 45º","Cadeira extensora","Mesa Flexora","Sóleo","Gemeos Leg Press","Abdominal Máquina","Cardio Escada"]);
+  assert.deepEqual(wk1.find(r=>r.workout==="F").exercises.map(e=>e.exercise),
+    ["Búlgaro","Cadeira Abdutora","Cadeira Flexora","Stiff","Cadeira Extensora","Gêmeos Leg Press","Cardio Escada"]);
+  assert.equal(wk1.find(r=>r.workout==="B").exercises.length,7);
+  // prescriptions not shifted by loose observations
+  const s8=cycle.folders[7].routines.find(r=>r.workout==="A").exercises[0];
+  assert.equal(s8.prescription,"3x3a5");
+  assert.equal(parsed.unparsed.length,9);
+  assert.ok(parsed.unparsed.every(u=>/Observação da planilha/.test(u.reason)));
+});
