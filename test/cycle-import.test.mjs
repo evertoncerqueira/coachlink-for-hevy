@@ -39,9 +39,9 @@ test("fixture real Treino A expands 3 week folders and preserves week-specific p
 
 test("full synthetic 8-week cycle expands 8 folders and 48 routines, abdominal only A/C/E",()=>{
   const parsed=parseCycleInput(fullFixture());
-  assert.equal(parsed.entries.length,8*6*6);
+  assert.equal(parsed.entries.length,8*(6*5+3));
   const cycle=expandCycle(parsed);
-  assert.deepEqual(cycle.counts,{folders:8,routines:48,exercises:288,sets:8*6*(3+3+4+3)});
+  assert.deepEqual(cycle.counts,{folders:8,routines:48,exercises:264,sets:8*(6*(3+3+4+3)+3*3)});
   const warnings=applyAbdominalEveryOtherDay(cycle);
   assert.equal(warnings.length,0);
   let abdominal=0;
