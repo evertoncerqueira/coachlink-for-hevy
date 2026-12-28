@@ -533,3 +533,34 @@ test("production mock off + not connected shows connect banner, not demo mode", 
   const health=await (await worker.fetch(new Request("https://coachlink.evertonlima.net/healthz"),env)).json();
   assert.equal(health.mock_mode,false);
 });
+
+test("Búlgaro matches Bulgarian Split Squat variant in real catalog", () => {
+  const catalog=[
+    {id:"bul-db",title:"Bulgarian Split Squat (Dumbbell)",is_custom:false},
+    {id:"bul-bb",title:"Bulgarian Split Squat (Barbell)",is_custom:false},
+  ];
+  const prev=buildPreview("Treino F\nBúlgaro 3x8a12",catalog);
+  assert.equal(prev.exercises[0].exercise_template_id,"bul-db");
+  assert.equal(prev.exercises[0].match,"Bulgarian Split Squat (Dumbbell)");
+});
+
+test("cycle preview lists loose observations by name with target picker", async () => {
+  const pageRes = await req("/cycle?lang=pt");
+  const html = await pageRes.text();
+  const csrf = html.match(/name='csrf' value='([^']+)'/)[1];
+  const cookie = pageRes.headers.get("set-cookie").split(";")[0];
+  const text = ["Exercício Semana 1 Semana 2 Semana 3 Semana 4 Semana 5 Semana 6 Semana 7 Semana 8","Observação","Treino A",
+    "Supino Inclinado Smith 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5",
+    "Crossover Press 3x8a12 3x5a9 3x5a9 4x3a7 4x3a7 4x3a7 3x3a5 3x3a5",
+    "Backoffset última série"].join("\n");
+  const post = (path, fields) => req(path, { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ csrf, prefix: "Antifofista 04", text, ...fields }) });
+  const previewHtml = await (await post("/cycle/preview", {})).text();
+  assert.match(previewHtml, /Observações da planilha/);
+  assert.match(previewHtml, /Backoffset última série/);
+  assert.match(previewHtml, /name='note_target_0'/);
+  assert.match(previewHtml, /Não anexar/);
+  const dryHtml = await (await post("/cycle/import", { week: "1", note_target_0: "Crossover Press", note_weeks_0: "all" })).text();
+  assert.match(dryHtml, /Backoffset última série/);
+});

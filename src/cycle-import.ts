@@ -198,7 +198,7 @@ function parsePlanilhaReal(text){
   const hi=lines.findIndex(l=>/^exercicio\s+semana\s*1\b/i.test(norm(l))&&/semana\s*8\b/i.test(norm(l)));
   if(hi<0) return null;
   const rxRe=/\d+\s*[x×]\s*\d+(?:\s*a\s*\d+)?|\d+\s*min(?:uto)?s?\b/gi;
-  const entries=[],unparsed=[];
+  const entries=[],unparsed=[],looseNotes=[];
   let workout=null,section=null;
   for(let i=hi+1;i<lines.length;i++){
     const line=lines[i],n=norm(line);
@@ -210,7 +210,9 @@ function parsePlanilhaReal(text){
     if(n==="dsdn"||n==="tsd") continue;
     const matches=[...line.matchAll(rxRe)];
     if(!matches.length){
-      unparsed.push({source:line,reason:"Observação da planilha sem exercício/semana — confira onde anexar"});
+      // Loose observation from the sheet's Observação column: keep it named,
+      // with its workout block, for the preview to attach by user choice.
+      looseNotes.push({text:line,workout:workout||null,section:section||null});
       continue;
     }
     const name=clean(line.slice(0,matches[0].index));
@@ -248,7 +250,7 @@ function parsePlanilhaReal(text){
       }
     });
   }
-  return entries.length?{entries,unparsed,format:"planilha-real"}:null;
+  return entries.length?{entries,unparsed,looseNotes,format:"planilha-real"}:null;
 }
 export function parseCycleInput(text) {
   const source=String(text??"");
@@ -303,7 +305,7 @@ export function expandCycle(parsed, cyclePrefix="Antifofista 04") {
   });
   const exercises=folders.reduce((n,f)=>n+f.routines.reduce((m,r)=>m+r.exercises.length,0),0);
   const sets=folders.reduce((n,f)=>n+f.routines.reduce((m,r)=>m+r.exercises.reduce((k,e)=>k+(e.parsed.sets||0),0),0),0);
-  return {folders,counts:{folders:folders.length,routines:folders.reduce((n,f)=>n+f.routines.length,0),exercises,sets},unparsed:parsed.unparsed||[]};
+  return {folders,counts:{folders:folders.length,routines:folders.reduce((n,f)=>n+f.routines.length,0),exercises,sets},unparsed:parsed.unparsed||[],looseNotes:parsed.looseNotes||[]};
 }
 export function applyAbdominalEveryOtherDay(cycle) {
   const warnings=[];
@@ -315,6 +317,32 @@ export function applyAbdominalEveryOtherDay(cycle) {
     }
   }
   return warnings;
+}
+
+/**
+ * Attach loose spreadsheet observations chosen in the preview.
+ * choices: [{text, workout, target, weeks}] — target is an exercise name in
+ * that workout ("" = do not attach), weeks is "all" or a week number.
+ * Nothing is attached without an explicit target: the sheet copy does not
+ * say which exercise/week each observation belongs to.
+ */
+export function applyLooseNotes(cycle, choices) {
+  let attached = 0;
+  for (const choice of choices || []) {
+    if (!choice?.target || !choice?.text) continue;
+    for (const folder of cycle.folders) {
+      if (choice.weeks !== "all" && Number(choice.weeks) !== folder.week) continue;
+      for (const routine of folder.routines) {
+        if (choice.workout && routine.workout !== choice.workout) continue;
+        for (const exercise of routine.exercises) {
+          if (norm(exercise.exercise) !== norm(choice.target)) continue;
+          exercise.notes = exercise.notes ? `${exercise.notes}; ${choice.text}` : choice.text;
+          attached++;
+        }
+      }
+    }
+  }
+  return attached;
 }
 
 /**

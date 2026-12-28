@@ -4,7 +4,7 @@ import { buildWorkoutReport } from "./report.ts";
 import { renderWorkoutReportPage } from "./report-view.ts";
 import { renderWorkoutStickerPage } from "./workout-sticker.ts";
 import { renderPrivacyPage } from "./privacy.ts";
-import { parseCycleInput, expandCycle, applyAbdominalEveryOtherDay, importCycleBatch } from "./cycle-import.ts";
+import { parseCycleInput, expandCycle, applyAbdominalEveryOtherDay, applyLooseNotes, importCycleBatch } from "./cycle-import.ts";
 // CoachLink for Hevy — Cloudflare Worker port of the Python app in ../../app.
 // Zero dependencies. Secrets come from Worker env/secrets only:
 //   HEVY_CLIENT_SECRET (required for OAuth), COACHLINK_SESSION_SECRET (recommended),
@@ -109,7 +109,7 @@ const ALIASES = {
   "agachamento hack":["Hack Squat (Machine)","Agachamento Hack (Máquina)"],
   "agachamento smith":["Squat (Smith Machine)","Agachamento no Smith"],
   "agachamento livre":["Squat (Barbell)","Agachamento Livre"],
-  "agachamento bulgaro":["Bulgarian Split Squat","Agachamento Búlgaro"],
+  "agachamento bulgaro":["Bulgarian Split Squat (Dumbbell)","Bulgarian Split Squat (Barbell)","Bulgarian Split Squat (Smith Machine)","Bulgarian Split Squat","Agachamento Búlgaro"],
   "agachamento":["Squat (Barbell)","Squat (Smith Machine)","Agachamento Hack (Máquina)"],
   "leg press 45":["Leg Press (Machine)","Leg Press 45º (Máquina)"],
   "leg press":["Leg Press (Machine)","Leg Press 45º (Máquina)"],
@@ -150,7 +150,7 @@ const ALIASES = {
   "gemeos leg press":["Calf Extension (Machine)","Panturrilha no Leg Press"],
   "soleo":["Seated Calf Raise","Panturrilha Sentado"],
   "pendlay row":["Bent Over Row (Barbell)","Remada Curvada (Barra)"],
-  "bulgaro":["Bulgarian Split Squat","Agachamento Búlgaro"],
+  "bulgaro":["Bulgarian Split Squat (Dumbbell)","Bulgarian Split Squat (Barbell)","Bulgarian Split Squat (Smith Machine)","Bulgarian Split Squat","Agachamento Búlgaro"],
   // Antifofista planilha real names (28/12/2026)
   "remada sentado aberta":["Seated Cable Row - Bar Wide Grip","Seated Cable Row","Remada Sentada (Cabo)"],
   "remada sentado":["Seated Cable Row","Remada Sentada (Cabo)"],
@@ -1096,6 +1096,14 @@ export default {
         <label>${pt?"Semanas a importar":"Weeks to import"}</label>
         <div style='display:flex;gap:12px;flex-wrap:wrap'>${cycle.folders.map(f=>`<label style='margin:0;font-weight:600'><input type='checkbox' name='week' value='${f.week}' checked style='width:auto'> s${String(f.week).padStart(2,"0")}</label>`).join("")}</div>
         ${unresolved.length?`<label style='font-weight:600'><input type='checkbox' name='create_unresolved' value='1' style='width:auto'> ${pt?"Criar exercícios personalizados para os sem match":"Create custom exercises for unmatched"}</label>`:""}
+        ${(cycle.looseNotes||[]).length?`<fieldset style='border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin:12px 0'><legend style='font-weight:800;padding:0 6px'>📝 ${pt?"Observações da planilha — escolha onde anexar":"Spreadsheet observations — choose where to attach"}</legend>
+        <p class='small'>${pt?"A cópia da planilha não diz de qual exercício/semana cada observação é, então nada é anexado sozinho: escolha o exercício destino (ou deixe “não anexar”) e se vale pra todas as semanas ou só uma. A nota entra no exercício no Hevy.":"The spreadsheet copy does not say which exercise/week each observation belongs to, so nothing is attached automatically: pick the target exercise (or leave “do not attach”) and whether it applies to all weeks or one. The note lands on the exercise in Hevy."}</p>
+        ${cycle.looseNotes.map((note,i)=>{
+          const names=[...new Set(cycle.folders.flatMap(f=>f.routines.filter(r=>!note.workout||r.workout===note.workout).flatMap(r=>r.exercises.map(e=>e.exercise))))];
+          return `<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0'><span style='flex:1 1 220px'><strong>${pt?"Treino":"Workout"} ${esc(note.workout||"—")}</strong> · ${esc(note.text)}</span>
+          <select name='note_target_${i}' style='width:auto'><option value=''>${pt?"Não anexar":"Do not attach"}</option>${names.map(n=>`<option value='${esc(n)}'>${esc(n)}</option>`).join("")}</select>
+          <select name='note_weeks_${i}' style='width:auto'><option value='all'>${pt?"Todas as semanas":"All weeks"}</option>${cycle.folders.map(f=>`<option value='${f.week}'>${pt?"Só semana":"Only week"} ${f.week}</option>`).join("")}</select></div>`;
+        }).join("")}</fieldset>`:""}
         ${tree}
         <div class="action-row"><button>${pt?"Importar semanas selecionadas":"Import selected weeks"} →</button><a class="text-link" href='/cycle'>← ${pt?"Editar texto":"Edit text"}</a></div>
         <p class='small'>${pt?"Idempotente: rodar de novo pula pastas/rotinas que já existem — é assim que retoma se algo falhar no meio.":"Idempotent: re-running skips existing folders/routines — that is how you resume after a partial failure."}</p></form>`));
@@ -1109,6 +1117,8 @@ export default {
         if(!selectedWeeks.length) return respond(page(lang,`<p class='warn'>${pt?"Selecione ao menos uma semana.":"Select at least one week."}</p><p><a href='/cycle'>←</a></p>`),400);
         const {catalog,isMock}=await cycleCatalog();
         const {cycle,unresolved}=buildCycle(text,prefix,catalog);
+        const noteChoices=(cycle.looseNotes||[]).map((note,i)=>({text:note.text,workout:note.workout,target:String(form.get(`note_target_${i}`)||""),weeks:String(form.get(`note_weeks_${i}`)||"all")}));
+        applyLooseNotes(cycle,noteChoices);
         if(unresolved.length&&form.get("create_unresolved")!=="1"&&!isMock&&session.tokens)
           return respond(page(lang,`<p class='warn'>⚠ ${pt?"Sem match (marque criar personalizados ou ajuste o texto)":"Unmatched (check create-custom or fix the text)"}: ${esc(unresolved.join(", "))}</p><p><a href='/cycle'>←</a></p>`),400);
         const toPayload=(routine,folderId)=>{
@@ -1167,6 +1177,7 @@ export default {
         <input type='hidden' name='prefix' value='${esc(prefix)}'><textarea name='text' hidden>${esc(text)}</textarea>
         ${selectedWeeks.map(w=>`<input type='hidden' name='week' value='${w}'>`).join("")}
         ${unresolved.length?`<input type='hidden' name='create_unresolved' value='1'>`:""}
+        ${noteChoices.map((choice,i)=>`<input type='hidden' name='note_target_${i}' value='${esc(choice.target)}'><input type='hidden' name='note_weeks_${i}' value='${esc(choice.weeks)}'>`).join("")}
         <div class="action-row"><button class='secondary'>↻ ${pt?"Retomar / rodar de novo (pula existentes)":"Resume / re-run (skips existing)"}</button><a class="text-link" href='/'>${esc(t(lang,"home"))}</a></div></form>`));
       }
 
