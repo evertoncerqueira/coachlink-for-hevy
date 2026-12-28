@@ -34,7 +34,8 @@ test("fixture real Treino A expands 3 week folders and preserves week-specific p
   assert.equal(cycle.folders[0].routines[0].exercises[0].parsed.rep_range.end,12);
   assert.equal(cycle.folders[1].routines[0].exercises[0].parsed.rep_range.end,9);
   assert.match(cycle.folders[1].routines[0].exercises[1].notes,/Backoffset/);
-  assert.match(cycle.folders[1].routines[0].exercises[2].notes,/Pico de contração/);
+  // The Pico note is in the fixture's week 3 cell, not week 2.
+  assert.match(cycle.folders[2].routines[0].exercises[2].notes,/Pico de contração/);
 });
 
 test("full synthetic 8-week cycle expands 8 folders and 48 routines, abdominal only A/C/E",()=>{
