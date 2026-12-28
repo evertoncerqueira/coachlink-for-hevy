@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCycleInput, expandCycle, parseCyclePrescription, applyAbdominalEveryOtherDay, importCycleBatch } from "../src/cycle-import.ts";
+import { parseCycleInput, expandCycle, parseCyclePrescription, applyAbdominalEveryOtherDay, applyLooseNotes, importCycleBatch } from "../src/cycle-import.ts";
 
 const fixtureA = `TREINO A
 EXERCÍCIO                SEMANA 1   SEMANA 2   SEMANA 3
@@ -205,6 +205,21 @@ TSD`);
   // prescriptions not shifted by loose observations
   const s8=cycle.folders[7].routines.find(r=>r.workout==="A").exercises[0];
   assert.equal(s8.prescription,"3x3a5");
-  assert.equal(parsed.unparsed.length,9);
-  assert.ok(parsed.unparsed.every(u=>/Observação da planilha/.test(u.reason)));
+  assert.equal(parsed.unparsed.length,0);
+  // loose observations kept named, with their workout block
+  assert.equal(parsed.looseNotes.length,9);
+  assert.deepEqual(parsed.looseNotes.map(n=>[n.workout,n.text]),[
+    ["A","Backoffset última série"],["A",'Pico de contração 1"'],["A","Backoffset última série"],
+    ["B",'Pico de contração 2"'],["B",'Pico de contração 2"'],
+    ["D",'Pausa Excêntrica 1"'],["D","Polia na altura da cintura"],["D","Pronada"],
+    ["F","Alongamento após cada série"]]);
+  // attaching is by explicit choice only: all weeks vs one week, no silent guess
+  const attached=applyLooseNotes(cycle,[
+    {text:"Backoffset última série",workout:"A",target:"Crossover Press",weeks:"all"},
+    {text:'Pico de contração 1"',workout:"A",target:"Cross Over",weeks:3},
+    {text:'Pico de contração 2"',workout:"B",target:"",weeks:"all"}]);
+  assert.equal(attached,9); // 8 weeks Crossover Press + 1 week Cross Over
+  assert.ok(cycle.folders.every(f=>f.routines.find(r=>r.workout==="A").exercises.find(e=>e.exercise==="Crossover Press").notes==="Backoffset última série"));
+  assert.equal(cycle.folders[2].routines.find(r=>r.workout==="A").exercises.find(e=>e.exercise==="Cross Over").notes,'Pico de contração 1"');
+  assert.equal(cycle.folders[0].routines.find(r=>r.workout==="A").exercises.find(e=>e.exercise==="Cross Over").notes,null);
 });
