@@ -58,7 +58,12 @@ function parseMatrix(text) {
   const lines=String(text).split(/\r?\n/).map(v=>v.replace(/\u00a0/g," ")).filter(v=>v.trim());
   let headerIndex=lines.findIndex(line=>isHeaderRow(splitCells(line)));
   if(headerIndex<0) return null;
-  const header=splitCells(lines[headerIndex]);
+  const headerLine=lines[headerIndex];
+  const header=splitCells(headerLine);
+  // Preserve fixed-width column boundaries: splitting on repeated spaces can
+  // detach a parenthesized note and silently shift/drop the final week cell.
+  const fixedStarts=[...headerLine.matchAll(/(?:NOME DO EXERC[IÍ]CIO|EXERC[IÍ]CIO|EXERCISE|SEMANA\\s+\\d+|WEEK\\s+\\d+)/gi)].map(m=>m.index);
+  const fixedWidth=!headerLine.includes("\\t")&&!headerLine.includes("|")&&!headerLine.includes(",")&&fixedStarts.length===header.length;
   const exCol=header.findIndex(c=>["exercicio","exercise","nome do exercicio"].includes(norm(c)));
   const weekCols=header.map((c,i)=>({week:weekOf(c),col:i})).filter(x=>x.week && x.week<=8);
   if(!weekCols.length) return null;
@@ -68,7 +73,9 @@ function parseMatrix(text) {
   for(const line of lines.slice(headerIndex+1)){
     if(/^\s*\|?\s*:?-{2,}/.test(line)) continue;
     const w=workoutOf(line); if(w){currentWorkout=w;continue;}
-    const cells=splitCells(line);
+    const cells=fixedWidth
+      ? fixedStarts.map((start,i)=>clean(line.slice(start,fixedStarts[i+1]??line.length)))
+      : splitCells(line);
     if(cells.length<=exCol) {unparsed.push({source:line,reason:"Linha sem colunas suficientes"});continue;}
     const name=clean(cells[exCol]);
     if(!name || /^(exercicio|exercise)$/i.test(norm(name))) continue;
@@ -91,6 +98,11 @@ function parseWeekBlocks(text) {
     const t=workoutOf(line); if(t){workout=t;continue;}
     if(/^exercicio\b/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
     if(!week) continue;
+    const durationLine=line.match(/^(.*?)\\s+(\\d+)\\s*(min(?:uto)?s?)\\b(.*)$/i);
+    if(durationLine && workout && week<=8 && /\\b(?:cardio|escada|bike|bicicleta|transport)\\b/i.test(durationLine[1])){
+      entries.push({week,workout,exercise:clean(durationLine[1]),prescription:clean(durationLine[2]+durationLine[3]),notes:clean(durationLine[4])||null,source:line});
+      continue;
+    }
     const parsed=splitExerciseAndPrescription(line);
     if(parsed && workout && week<=8){
       const rx=parseCyclePrescription(parsed.name+" "+parsed.prescription);
@@ -109,6 +121,11 @@ function parseWorkoutBlocks(text) {
     const t=workoutOf(line); if(t){workout=t;continue;}
     if(/^exercicio\b/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
     if(!workout) continue;
+    const durationLine=line.match(/^(.*?)\\s+(\\d+)\\s*(min(?:uto)?s?)\\b(.*)$/i);
+    if(durationLine && week<=8 && /\\b(?:cardio|escada|bike|bicicleta|transport)\\b/i.test(durationLine[1])){
+      entries.push({week,workout,exercise:clean(durationLine[1]),prescription:clean(durationLine[2]+durationLine[3]),notes:clean(durationLine[4])||null,source:line});
+      continue;
+    }
     const parsed=splitExerciseAndPrescription(line);
     if(parsed && week<=8){
       // Include the exercise name when detecting duration-based prescriptions
