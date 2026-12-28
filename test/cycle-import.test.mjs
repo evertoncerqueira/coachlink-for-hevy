@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCycleInput, expandCycle, parseCyclePrescription, applyAbdominalEveryOtherDay } from "../src/cycle-import.ts";
+import { parseCycleInput, expandCycle, parseCyclePrescription, applyAbdominalEveryOtherDay, importCycleBatch } from "../src/cycle-import.ts";
 
 const fixtureA = `TREINO A
 EXERCÍCIO                SEMANA 1   SEMANA 2   SEMANA 3
@@ -75,4 +75,41 @@ test("matrix supports TSV and CSV-like comma delimiters",()=>{
   const parsed=parseCycleInput(tsv);
   assert.equal(parsed.entries.length,2);
   assert.equal(parsed.entries[1].week,2);
+});
+
+test("batch import reuses matching folders and skips routines already in that folder",async()=>{
+  const cycle={folders:[{week:1,name:"Antifofista 04 s01",routines:[{title:"A"},{title:"B"}]}]};
+  const folders=[{id:11,title:"Antifofista 04 s01"}];
+  const routines=[{id:21,title:"A",folder_id:11}];
+  const created=[];
+  const report=await importCycleBatch(cycle,{
+    listFolders:async()=>folders,
+    createFolder:async title=>{const f={id:12,title};folders.push(f);return f.id;},
+    listRoutines:async()=>routines,
+    createRoutine:async routine=>{created.push(routine);routines.push({id:30+created.length,title:routine.title,folder_id:routine.folder_id});}
+  });
+  assert.equal(report.created,1);
+  assert.equal(report.skipped,1);
+  assert.equal(report.failed,0);
+  assert.equal(created[0].title,"B");
+});
+
+test("batch import retries 429 with backoff and continues after an item error",async()=>{
+  const cycle={folders:[{week:1,name:"s01",routines:[{title:"A"},{title:"B"}]}]};
+  let creates=0;const waits=[];
+  const report=await importCycleBatch(cycle,{
+    listFolders:async()=>[],
+    createFolder:async()=>9,
+    listRoutines:async()=>[],
+    createRoutine:async routine=>{
+      creates++;
+      if(routine.title==="A"&&creates===1){const e=new Error("rate");e.status=429;throw e;}
+      if(routine.title==="B") throw new Error("invalid exercise");
+      return {};
+    }
+  },{wait:async ms=>waits.push(ms),maxRetries:2});
+  assert.deepEqual(waits,[1000]);
+  assert.equal(report.created,1);
+  assert.equal(report.failed,1);
+  assert.match(report.folders[0].items[1].reason,/invalid exercise/);
 });
