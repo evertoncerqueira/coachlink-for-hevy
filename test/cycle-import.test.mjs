@@ -113,3 +113,26 @@ test("batch import retries 429 with backoff and continues after an item error",a
   assert.equal(report.failed,1);
   assert.match(report.folders[0].items[1].reason,/invalid exercise/);
 });
+
+test("Antifofista workout blocks and week-by-week AI text parse consistently",()=>{
+  const blocks="TREINO A\nSupino Inclinado Smith 3x8a12\nCrossover Press 3x8a12 (Backoffset última série)";
+  const parsedBlocks=parseCycleInput(blocks);
+  assert.equal(parsedBlocks.entries.length,2);
+  assert.equal(parsedBlocks.entries[0].week,1);
+  const ai="Semana 1\nTREINO A\nSupino Inclinado Smith 3x8a12\nSemana 2\nTREINO A\nSupino Inclinado Smith 3x5a9";
+  const parsedAi=parseCycleInput(ai);
+  assert.deepEqual(parsedAi.entries.map(e=>[e.week,e.prescription]),[[1,"3x8a12"],[2,"3x5a9"]]);
+});
+
+test("quoted CSV matrix parses and preserves comma inside exercise names",()=>{
+  const csv='EXERCÍCIO,SEMANA 1,SEMANA 2\n"Remada, unilateral",3x8a12,3x5a9';
+  const parsed=parseCycleInput(csv);
+  assert.equal(parsed.entries.length,2);
+  assert.equal(parsed.entries[0].exercise,"Remada, unilateral");
+});
+
+test("PDF-like wrapped exercise names are joined to their prescription",()=>{
+  const pdf="Semana 1\nTREINO A\nSupino Inclinado\nSmith 3×8 a 12\nCrossover Press 3x8a12";
+  const parsed=parseCycleInput(pdf);
+  assert.ok(parsed.entries.some(e=>e.exercise==="Supino Inclinado Smith"));
+});
