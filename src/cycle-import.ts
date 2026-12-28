@@ -121,8 +121,8 @@ function parseWorkoutBlocks(text) {
     const t=workoutOf(line); if(t){workout=t;continue;}
     if(/^exercicio\b/i.test(norm(line)) || /^[-_=|]{3,}$/.test(line)) continue;
     if(!workout) continue;
-    const durationLine=line.match(/^(.*?)\\s+(\\d+)\\s*(min(?:uto)?s?)\\b(.*)$/i);
-    if(durationLine && week<=8 && /\\b(?:cardio|escada|bike|bicicleta|transport)\\b/i.test(durationLine[1])){
+    const durationLine=line.match(/^(.*?)\s+(\d+)\s*(min(?:uto)?s?)\b(.*)$/i);
+    if(durationLine && week<=8 && /\b(?:cardio|escada|bike|bicicleta|transport)\b/i.test(durationLine[1])){
       entries.push({week,workout,exercise:clean(durationLine[1]),prescription:clean(durationLine[2]+durationLine[3]),notes:clean(durationLine[4])||null,source:line});
       continue;
     }
