@@ -159,7 +159,7 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
         const escapeXml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[ch]));
         const defs='<defs><linearGradient id="surfaceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#182b40" stop-opacity=".94"/><stop offset="1" stop-color="#030912" stop-opacity=".92"/></linearGradient><filter id="textShadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="blur"/><feOffset dy="1.5" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".58"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
         const text=(x,y,value,size,fill="#F8FAFC",weight=800,extra="")=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-size="'+size+'" font-weight="'+weight+'" filter="url(#textShadow)" '+extra+'>'+escapeXml(value)+'</text>';
-        const label=(x,y,value)=>text(x,y,value,18,"#B8C7D8",800,'letter-spacing="3"');
+        const label=(x,y,value)=>text(x,y,value,20,"#C9D8E8",850,'letter-spacing="3"');
         const rule=(x1,y1,x2,y2,color="rgba(169,194,222,.28)",width=2)=>'<path d="M'+x1+' '+y1+'H'+x2+'" stroke="'+color+'" stroke-width="'+width+'"/>';
         const surface=(w,h)=>background==="surface"?'<rect x="22" y="22" width="'+(w-44)+'" height="'+(h-44)+'" rx="28" fill="url(#surfaceFill)" stroke="#d8e7f7" stroke-opacity=".25" stroke-width="2"/><path d="M48 25H'+(w-48)+'" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>':"";
         const startSvg=(w,h)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+defs+surface(w,h);
@@ -255,8 +255,8 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
               return '<g transform="translate('+x+' '+y+')" fill="none" stroke="#FF7548" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</g>';
             };
             const metricGrid={columns:2,columnGap:24,columnWidth:173,iconSize:26,labelGap:8};
-            const athleteLabel=(x,y,value,size=13)=>text(x,y,value,size,"#B8C7D8",800,'letter-spacing="1.1" style="white-space:nowrap"');
-            const metricLabel=(x,y,value)=>athleteLabel(x,y,value,13);
+            const athleteLabel=(x,y,value,size=16)=>text(x,y,value,size,"#C9D8E8",850,'letter-spacing="1.1" style="white-space:nowrap"');
+            const metricLabel=(x,y,value)=>athleteLabel(x,y,value,16);
             const statCard=(x,y,value,name,kind,accent=false)=>value===null||value===undefined||value===""?"":'<g data-metric-column-width="'+metricGrid.columnWidth+'" style="min-width:0">'+
               text(x,y+34,value,Math.max(32,Math.min(58,58-Math.max(0,String(value).length-4)*4)),accent?"#FF7548":"#F8FAFC",950,'letter-spacing="-1.5" style="font-variant-numeric:tabular-nums"')+
               '<g style="flex-shrink:0">'+metricIcon(kind,x,y+44)+'</g>'+
@@ -310,10 +310,14 @@ export function renderWorkoutStickerPage(workout: StickerWorkout, lang: string, 
           const svg=svgFor(), image=new Image(), source=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml;charset=utf-8"}));
           try{
             image.decoding="async";image.src=source;await image.decode();
+            // Export at 2x: sticker sits at ~60% of story width and Instagram
+            // recompresses, so 1080px source read soft. SVG rasterizes crisp.
+            const scale=2,baseHeight=style==="social"?1920:style==="athlete"?760:590;
             const canvas=document.createElement("canvas");
-            canvas.width=1080;canvas.height=style==="social"?1920:style==="athlete"?760:590;
+            canvas.width=1080*scale;canvas.height=baseHeight*scale;
             const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
-            ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
+            ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+            ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
             return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("PNG export failed")),"image/png"));
           }finally{URL.revokeObjectURL(source);}
         };
