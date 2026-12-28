@@ -5,7 +5,7 @@ import { parseCycleInput, expandCycle, parseCyclePrescription, applyAbdominalEve
 const fixtureA = `TREINO A
 EXERCÍCIO                SEMANA 1   SEMANA 2   SEMANA 3
 Supino Inclinado Smith   3x8a12     3x5a9      3x5a9
-Crossover Press          3x8a12     3x5a9 (Backoffset última série)      3x5a9
+Crossover Press          3x8a12     3x5a9 (Backoffset última série)      3x5a9 (Pico de contração 1\")
 Cross Over               3x8a12     3x5a9      3x5a9   (Pico de contração 1")
 Elevação Lateral 45°     3x8a12     3x5a9      3x5a9
 Desenvolvimento (H)      3x8a12     3x5a9      3x5a9
