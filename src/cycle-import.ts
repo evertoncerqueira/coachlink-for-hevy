@@ -73,9 +73,21 @@ function parseMatrix(text) {
   for(const line of lines.slice(headerIndex+1)){
     if(/^\s*\|?\s*:?-{2,}/.test(line)) continue;
     const w=workoutOf(line); if(w){currentWorkout=w;continue;}
-    const cells=fixedWidth
-      ? fixedStarts.map((start,i)=>clean(line.slice(start,fixedStarts[i+1]??line.length)))
-      : splitCells(line);
+    if(fixedWidth){
+      // Read prescriptions in row order: long parenthetical PDF notes may
+      // overflow the visual width of a week column and shift later cells.
+      const matches=[...line.matchAll(/(\d+\s*[x×]\s*\d+\s*(?:a|[-–])\s*\d+|\d+\s*[x×]\s*\d+)(?:\s*(\([^)]*\)|\[[^\]]*\]))?/gi)];
+      if(!matches.length){unparsed.push({source:line,reason:"Linha sem prescrição reconhecida"});continue;}
+      const name=clean(line.slice(0,matches[0].index));
+      if(!name || /^(exercicio|exercise)$/i.test(norm(name))) continue;
+      weekCols.forEach((col,index)=>{
+        const match=matches[index]; if(!match) return;
+        const notes=clean(match[2]||"").replace(/^[(\[]|[)\]]$/g,"")||null;
+        entries.push({week:col.week,workout:currentWorkout,exercise:name,prescription:clean(match[1]),notes,source:line});
+      });
+      continue;
+    }
+    const cells=splitCells(line);
     if(cells.length<=exCol) {unparsed.push({source:line,reason:"Linha sem colunas suficientes"});continue;}
     const name=clean(cells[exCol]);
     if(!name || /^(exercicio|exercise)$/i.test(norm(name))) continue;
@@ -175,6 +187,19 @@ export function parseCycleInput(text) {
     if (candidate.entries.length===best.entries.length && (priority[candidate.format]||0)>(priority[best.format]||0)) return candidate;
     return best;
   }, null) || {entries:[],unparsed:[{source,reason:"Formato de ciclo não reconhecido"}],format:"unknown"};
+  // Recover duration-based cardio independently of candidate-format selection.
+  let cardioWeek=1,cardioWorkout=null;
+  for(const line of source.split(/\r?\n/).map(clean).filter(Boolean)){
+    const detectedWeek=weekOf(line);
+    if(detectedWeek && /semana|week/i.test(norm(line))){cardioWeek=detectedWeek;cardioWorkout=workoutOf(line)||null;continue;}
+    const detectedWorkout=workoutOf(line);
+    if(detectedWorkout){cardioWorkout=detectedWorkout;continue;}
+    const match=line.match(/^(.+?)\s+(\d+)\s*(min(?:uto)?s?)\b(.*)$/i);
+    if(!match || !cardioWorkout || cardioWeek<1 || cardioWeek>8 || !/\b(?:cardio|escada|bike|bicicleta|transport)\b/i.test(match[1])) continue;
+    const exercise=clean(match[1]);
+    if(parsed.entries.some(e=>e.week===cardioWeek&&e.workout===cardioWorkout&&norm(e.exercise)===norm(exercise))) continue;
+    parsed.entries.push({week:cardioWeek,workout:cardioWorkout,exercise,prescription:clean(match[2]+match[3]),notes:clean(match[4])||null,source:line});
+  }
   const valid=parsed.entries.filter(e=>e.week>=1&&e.week<=8&&/^[A-F]$/.test(e.workout));
   const invalid=parsed.entries.filter(e=>!valid.includes(e)).map(e=>({source:e.source,reason:"Semana ou treino fora do intervalo A–F / 1–8"}));
   return {...parsed,entries:valid,unparsed:[...parsed.unparsed,...invalid]};
