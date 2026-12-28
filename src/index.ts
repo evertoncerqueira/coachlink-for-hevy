@@ -1061,7 +1061,7 @@ export default {
       if(url.pathname==="/cycle"&&request.method==="GET"){
         const pt=lang==="pt";
         return respond(page(lang,`<h2>${pt?"Importar ciclo completo":"Import full cycle"}</h2>
-        <p>${pt?"Cole todas as semanas (matriz da planilha, blocos por semana/treino ou texto de outra IA). Você revisa a árvore pastas → rotinas → exercícios antes de criar qualquer coisa.":"Paste every week (spreadsheet matrix, week/workout blocks, or AI-separated text). Review folders → routines → exercises before creating anything."}</p>
+        <p>${pt?"<strong>Jeito mais fácil:</strong> copie a planilha inteira do Antifofista (Exercício · Semana 1–8 · Treinos A–F · ABDÔMEN · Cardio) e cole aqui de uma vez — nomes fundidos e observações soltas são tratados, e o preview mostra pastas → rotinas → exercícios antes de criar. Confira os contadores (ex.: 8 pastas · 48 rotinas). Prefere uma semana por vez? Cole tudo igual e desmarque as outras semanas no preview.":"<strong>Easiest:</strong> copy the whole spreadsheet (Exercise · Weeks 1–8 · Workouts A–F · ABS · Cardio) and paste it at once — fused names and loose notes are handled, and the preview shows folders → routines → exercises before creating. Check the counters (e.g. 8 folders · 48 routines). Prefer one week at a time? Paste everything anyway and uncheck the other weeks in the preview."}</p>
         ${c.mockMode?`<p class="banner">${esc(t(lang,"mock_banner"))}</p>`:(!session.tokens?`<p class="banner">${esc(t(lang,"connect_banner"))} <a href='/auth/login'>${esc(t(lang,"connect"))}</a></p>`:"")}
         <form method='post' action='/cycle/preview'>${csrfField}
         <label>${pt?"Prefixo das pastas":"Folder prefix"}</label>
