@@ -564,3 +564,128 @@ test("cycle preview lists loose observations by name with target picker", async 
   const dryHtml = await (await post("/cycle/import", { week: "1", note_target_0: "Crossover Press", note_weeks_0: "all" })).text();
   assert.match(dryHtml, /Backoffset última série/);
 });
+
+test("cycle import runs one week per request under the subrequest budget (28/12 regression)", async () => {
+  const env={COACHLINK_MOCK_MODE:"0",COACHLINK_SESSION_SECRET:"test-lotes",HEVY_CLIENT_SECRET:"test-client-secret"};
+  const originalFetch=globalThis.fetch;
+  const folders=[],routines=[];
+  let calls=0;
+  const jsonRes=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{"Content-Type":"application/json"}});
+  globalThis.fetch=async(url,init={})=>{
+    calls++;
+    const u=new URL(url),method=init.method||"GET";
+    if(u.pathname==="/api/token") return jsonRes({access_token:"tok-lotes-"+Date.now(),refresh_token:"r",expires_in:3600});
+    if(u.pathname==="/v1/exercise_templates"&&method==="GET"){
+      const page=+u.searchParams.get("page");
+      const templates=page===1?[{id:"smith",title:"Incline Bench Press (Smith Machine)",is_custom:false}]
+        :Array.from({length:100},(_,i)=>({id:`filler-${page}-${i}`,title:`Filler ${page} ${i}`,is_custom:false}));
+      return jsonRes({exercise_templates:templates,page_count:6});
+    }
+    if(u.pathname==="/v1/routine_folders"&&method==="GET") return jsonRes({routine_folders:folders,page_count:1});
+    if(u.pathname==="/v1/routine_folders"&&method==="POST"){
+      const title=JSON.parse(init.body).routine_folder.title;
+      const folder={id:folders.length+1,title};folders.push(folder);
+      return jsonRes({routine_folder:folder});
+    }
+    if(u.pathname==="/v1/routines"&&method==="GET") return jsonRes({routines,page_count:1});
+    if(u.pathname==="/v1/routines"&&method==="POST"){
+      const routine=JSON.parse(init.body).routine;
+      routines.push({id:routines.length+1,title:routine.title,folder_id:routine.folder_id});
+      return jsonRes({routine});
+    }
+    throw new Error("unexpected fetch "+method+" "+url);
+  };
+  try{
+    const wreq=(path,init)=>worker.fetch(new Request("https://coachlink.evertonlima.net"+path,init),env);
+    const pageRes=await wreq("/cycle?lang=pt");
+    const csrf=(await pageRes.text()).match(/name='csrf' value='([^']+)'/)[1];
+    let cookie=pageRes.headers.get("set-cookie").split(";")[0];
+    const login=await wreq("/auth/login",{headers:{Cookie:cookie}});
+    cookie=login.headers.get("set-cookie").split(";")[0];
+    const state=new URL(login.headers.get("Location")).searchParams.get("state");
+    const callback=await wreq(`/oauth/callback?code=x&state=${state}`,{headers:{Cookie:cookie}});
+    cookie=callback.headers.get("set-cookie").split(";")[0];
+    const text=Array.from({length:8},(_,i)=>`Semana ${i+1}\n`+["A","B","C","D","E","F"]
+      .map(w=>`TREINO ${w}\nSupino Inclinado Smith 3x8a12`).join("\n")).join("\n");
+    const postWeek=async week=>{
+      calls=0;
+      const res=await wreq("/cycle/import-week",{method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},
+        body:new URLSearchParams({csrf,prefix:"Antifofista 04",text,week:String(week)})});
+      cookie=res.headers.get("set-cookie").split(";")[0];
+      return {res,data:await res.json(),calls};
+    };
+    for(let week=1;week<=8;week++){
+      const {res,data,calls:weekCalls}=await postWeek(week);
+      assert.equal(res.status,200);
+      assert.equal(data.created,6,`week ${week} created`);
+      assert.equal(data.failed,0);
+      // Worst case week 1: 6 catalog pages + 1 folder list + 1 folder create
+      // + 1 routines list + 6 routine creates = 15, far below the ~50 cap.
+      // Later weeks reuse the isolate catalog cache, so they cost less.
+      assert.ok(weekCalls<=15,`week ${week} used ${weekCalls} subrequests`);
+      assert.ok(weekCalls<50);
+    }
+    assert.equal(folders.length,8);assert.equal(routines.length,48);
+    const resume=await postWeek(1);
+    assert.equal(resume.data.created,0);assert.equal(resume.data.skipped,6);
+    assert.equal(routines.length,48);
+    const bad=await wreq("/cycle/import-week",{method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},
+      body:new URLSearchParams({csrf,prefix:"Antifofista 04",text,week:"9"})});
+    assert.equal(bad.status,400);
+  }finally{ globalThis.fetch=originalFetch; }
+});
+
+test("cycle preview wires sequential per-week progress; no-JS import does one week and offers continue", async () => {
+  const pageRes=await req("/cycle?lang=pt");
+  const csrf=(await pageRes.text()).match(/name='csrf' value='([^']+)'/)[1];
+  const cookie=pageRes.headers.get("set-cookie").split(";")[0];
+  const text="Semana 1\nTREINO A\nSupino Inclinado Smith 3x8a12\nSemana 2\nTREINO A\nSupino Inclinado Smith 3x5a9";
+  const post=(path,fields)=>req(path,{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},
+    body:new URLSearchParams({csrf,prefix:"Antifofista 04",text,...fields})});
+  const previewHtml=await (await post("/cycle/preview",{})).text();
+  assert.match(previewHtml,/id='cycle-import-form'/);
+  assert.match(previewHtml,/id='cycle-progress'/);
+  assert.match(previewHtml,/\/cycle\/import-week/);
+  const weekRes=await post("/cycle/import-week",{week:"1"});
+  assert.equal(weekRes.status,200);
+  const weekData=await weekRes.json();
+  assert.equal(weekData.dry_run,true);assert.equal(weekData.routines,1);
+  const body=new URLSearchParams({csrf,prefix:"Antifofista 04",text});
+  body.append("week","1");body.append("week","2");
+  const multi=await req("/cycle/import",{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},body});
+  const multiHtml=await multi.text();
+  assert.match(multiHtml,/Antifofista 04 s01/);
+  assert.doesNotMatch(multiHtml,/Antifofista 04 s02/);
+  assert.match(multiHtml,/Continuar: importar semana 2/);
+});
+
+test("cycle import shows immediate loading, spinner, bar and streams routine progress", async () => {
+  const pageRes=await req("/cycle?lang=pt");
+  const csrf=(await pageRes.text()).match(/name='csrf' value='([^']+)'/)[1];
+  const cookie=pageRes.headers.get("set-cookie").split(";")[0];
+  const text="Semana 1\nTREINO A\nSupino Inclinado Smith 3x8a12\nTREINO B\nRemada Sentada 3x8a12";
+  const post=(path,fields)=>req(path,{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:cookie},
+    body:new URLSearchParams({csrf,prefix:"Antifofista 04",text,...fields})});
+  const previewHtml=await (await post("/cycle/preview",{})).text();
+  // Immediate feedback wiring: button id, spinner CSS, progress bar, status.
+  assert.match(previewHtml,/id='cycle-import-btn'/);
+  assert.match(previewHtml,/cycle-spinner/);
+  assert.match(previewHtml,/cycle-bar-fill/);
+  assert.match(previewHtml,/aria-busy/);
+  assert.match(previewHtml,/btn\.disabled=true/);
+  assert.match(previewHtml,/scrollIntoView/);
+  // Streaming endpoint emits start -> done in mock dry-run.
+  const streamRes=await post("/cycle/import-week",{week:"1",stream:"1"});
+  assert.equal(streamRes.status,200);
+  assert.match(streamRes.headers.get("Content-Type"),/application\/x-ndjson/);
+  const events=(await streamRes.text()).trim().split("\n").map(line=>JSON.parse(line));
+  assert.equal(events[0].type,"start");
+  assert.equal(events.at(-1).type,"done");
+  assert.equal(events.at(-1).dry_run,true);
+  assert.equal(events.at(-1).routines,2);
+});

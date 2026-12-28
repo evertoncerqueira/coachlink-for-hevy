@@ -223,3 +223,37 @@ TSD`);
   assert.equal(cycle.folders[2].routines.find(r=>r.workout==="A").exercises.find(e=>e.exercise==="Cross Over").notes,'Pico de contração 1"');
   assert.equal(cycle.folders[0].routines.find(r=>r.workout==="A").exercises.find(e=>e.exercise==="Cross Over").notes,null);
 });
+
+test("week-by-week batches stay far below the Worker subrequest budget",async()=>{
+  const {cleanErrorReason}=await import("../src/cycle-import.ts");
+  const cycle={folders:Array.from({length:8},(_,i)=>({week:i+1,name:`Antifofista 04 s0${i+1}`,
+    routines:["A","B","C","D","E","F"].map(title=>({title}))}))};
+  const folders=[],routines=[];
+  for(let week=1;week<=8;week++){
+    let calls=0;const count=fn=>async(...a)=>{calls++;return fn(...a);};
+    const progress=[];
+    const report=await importCycleBatch(cycle,{
+      listFolders:count(async()=>folders),
+      createFolder:count(async title=>{const f={id:100+week,title};folders.push(f);return f.id;}),
+      listRoutines:count(async()=>[...routines]),
+      createRoutine:count(async r=>{routines.push({title:r.title,folder_id:r.folder_id});}),
+    },{selectedWeeks:[week],onProgress:p=>progress.push(p)});
+    assert.equal(report.created,6);
+    // 1 folder list + 1 folder create + 1 routines list + 6 routine creates.
+    // Routines are listed once per week, never once per routine.
+    assert.equal(calls,9,`week ${week} subrequests`);
+    assert.deepEqual(progress.map(p=>p.title),["A","B","C","D","E","F"]);
+    assert.equal(progress.at(-1).routine,6);assert.equal(progress.at(-1).routines,6);
+    assert.ok(calls<50);
+  }
+  assert.equal(routines.length,48);
+  // Resume: everything exists, nothing recreated.
+  const again=await importCycleBatch(cycle,{
+    listFolders:async()=>folders,createFolder:async()=>{throw new Error("must not create");},
+    listRoutines:async()=>[...routines],createRoutine:async()=>{throw new Error("must not create");},
+  },{selectedWeeks:[1]});
+  assert.equal(again.skipped,6);assert.equal(again.created,0);
+  const reason=cleanErrorReason(new Error("Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits"),"pt");
+  assert.doesNotMatch(reason,/https?:\/\//);
+  assert.match(reason,/retome a importação/);
+});
