@@ -465,15 +465,15 @@ async function reportExerciseData(c,tokens,workouts){
 async function routineFolders(c,tokens){
   const folders=[]; let page=1;
   while(true){
-    const resp=await hevyRequest(`${c.apiBase}/v1/routine_folders?page=${page}&pageSize=10`,
+    const resp=await hevyRequest(`${c.apiBase}/v1/routine_folders?page=${page}&pageSize=100`,
       {headers:{Authorization:`Bearer ${tokens.access_token}`}});
     folders.push(...(resp.routine_folders||[]));
     if(page>=(+resp.page_count||1)) return folders;
     page++;
   }
 }
-async function createRoutineFolder(c,tokens,title){
-  const existing=(await routineFolders(c,tokens)).find(f=>normalize(f.title)===normalize(title));
+async function createRoutineFolder(c,tokens,title,knownFolders=null){
+  const existing=(knownFolders||await routineFolders(c,tokens)).find(f=>normalize(f.title)===normalize(title));
   if(existing) return existing.id;
   const result=await hevyRequest(`${c.apiBase}/v1/routine_folders`,{method:"POST",
     headers:{Authorization:`Bearer ${tokens.access_token}`,"Content-Type":"application/json"},
@@ -500,8 +500,8 @@ export function guessExerciseMeta(title){
     /encolhimento|shrug|trapezio/.test(n)?"traps":/elevacao pelvica|glute|hip thrust/.test(n)?"glutes":"other";
   return {exercise_type:"weight_reps",equipment_category:equipment,muscle_group:muscle,other_muscles:[]};
 }
-async function createCustomExercise(c,tokens,title){
-  const catalog=await exerciseCatalog(c,tokens);
+async function createCustomExercise(c,tokens,title,knownCatalog=null){
+  const catalog=knownCatalog||await exerciseCatalog(c,tokens);
   const existing=catalog.find(x=>normalize(x.title)===normalize(title));
   if(existing) return existing.id;
   const result=await hevyRequest(`${c.apiBase}/v1/exercise_templates`,{method:"POST",
@@ -1090,7 +1090,7 @@ export default {
         ${warnings.length?`<p class='warn'>⚠ ${pt?"Abdominal Máquina removido de B/D/F (DSDN)":"Machine crunch removed from B/D/F"}: ${warnings.map(w=>`s${w.week}${w.workout}`).join(", ")}</p>`:""}
         ${unresolved.length?`<p class='warn'>⚠ ${pt?"Sem match no catálogo":"No catalog match"}: ${esc(unresolved.join(", "))}</p>`:""}
         ${parsed.unparsed.length?`<p class='small'>${parsed.unparsed.length} ${pt?"linha(s) não reconhecida(s) — não serão importadas":"unrecognized line(s) — will not be imported"}.</p>`:""}
-        <form method='post' action='/cycle/import'>${csrfField}
+        <form id='cycle-import-form' method='post' action='/cycle/import'>${csrfField}
         <input type='hidden' name='prefix' value='${esc(prefix)}'>
         <textarea name='text' hidden>${esc(text)}</textarea>
         <label>${pt?"Semanas a importar":"Weeks to import"}</label>
@@ -1105,22 +1105,100 @@ export default {
           <select name='note_weeks_${i}' style='width:auto'><option value='all'>${pt?"Todas as semanas":"All weeks"}</option>${cycle.folders.map(f=>`<option value='${f.week}'>${pt?"Só semana":"Only week"} ${f.week}</option>`).join("")}</select></div>`;
         }).join("")}</fieldset>`:""}
         ${tree}
-        <div class="action-row"><button>${pt?"Importar semanas selecionadas":"Import selected weeks"} →</button><a class="text-link" href='/cycle'>← ${pt?"Editar texto":"Edit text"}</a></div>
-        <p class='small'>${pt?"Idempotente: rodar de novo pula pastas/rotinas que já existem — é assim que retoma se algo falhar no meio.":"Idempotent: re-running skips existing folders/routines — that is how you resume after a partial failure."}</p></form>`));
+        <div id='cycle-progress' aria-live='polite' style='margin:14px 0'></div>
+        <div class="action-row"><button id='cycle-import-btn'>${pt?"Importar semanas selecionadas":"Import selected weeks"} →</button><a class="text-link" href='/cycle'>← ${pt?"Editar texto":"Edit text"}</a></div>
+        <p class='small'>${pt?"A importação roda semana por semana (uma requisição por semana, dentro do limite da Cloudflare) e mostra o progresso aqui, sem sair desta tela. Idempotente: rodar de novo pula pastas/rotinas que já existem — é assim que retoma se algo falhar no meio.":"Import runs week by week (one request per week, within Cloudflare limits) with progress shown here, without leaving this screen. Idempotent: re-running skips existing folders/routines — that is how you resume after a partial failure."}</p></form>
+        <style>@keyframes cycle-spin{to{transform:rotate(360deg)}}.cycle-spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:cycle-spin .7s linear infinite;vertical-align:-2px;margin-right:8px}.cycle-bar{height:10px;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06);margin:10px 0}.cycle-bar-fill{height:100%;width:0;background:var(--accent,#4c91ff);transition:width .35s ease}</style>
+        <script>
+        (()=>{const form=document.getElementById('cycle-import-form');if(!form)return;
+        const box=document.getElementById('cycle-progress');const pt=${pt};
+        const L=pt?{wait:'aguardando',week:'Semana',of:'de',workout:'Treino',starting:'preparando…',created:'criadas',skipped:'já existiam',failed:'falhas',dry:'seriam criadas (prévia sem conexão)',done:'Importação concluída',resume:'Retomar / rodar de novo (pula existentes)',net:'falha de rede nesta semana — contexto mantido, retome pra tentar de novo',folderFallback:'Hevy não permitiu criar pastas — rotinas sem pasta, nome da pasta no título.',elapsed:'há'}
+                  :{wait:'waiting',week:'Week',of:'of',workout:'Workout',starting:'preparing…',created:'created',skipped:'already existed',failed:'failed',dry:'would be created (not-connected preview)',done:'Import finished',resume:'Resume / re-run (skips existing)',net:'network failure this week — context kept, resume to retry',folderFallback:'Hevy did not allow folder creation — routines without folders, folder name in the title.',elapsed:'for'};
+        form.addEventListener('submit',async ev=>{
+          ev.preventDefault();
+          const weeks=[...form.querySelectorAll("input[name='week']:checked")].map(i=>i.value);
+          if(!weeks.length)return;
+          // Immediate feedback, synchronously on click: never a black/blank
+          // screen while the first week request is in flight.
+          const btn=document.getElementById('cycle-import-btn');
+          btn.disabled=true;btn.setAttribute('aria-busy','true');
+          btn.innerHTML='<span class="cycle-spinner" aria-hidden="true"></span>'+L.week+' 1 '+L.of+' '+weeks.length+' — '+L.starting;
+          box.innerHTML='<p id="cycle-status" style="font-weight:800;margin:0"><span class="cycle-spinner" aria-hidden="true"></span><span id="cycle-status-text">'+L.week+' 1 '+L.of+' '+weeks.length+' — '+L.starting+'</span></p>'
+            +'<div class="cycle-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cycle-bar"><div class="cycle-bar-fill" id="cycle-bar-fill"></div></div>'
+            +'<ul style="margin:0;padding-left:18px">'+weeks.map(w=>'<li id="cycle-week-'+w+'">📁 s'+String(w).padStart(2,'0')+' — '+L.wait+'</li>').join('')+'</ul>'
+            +'<p id="cycle-total" style="font-weight:800"></p>';
+          box.scrollIntoView({behavior:'smooth',block:'center'});
+          const statusText=document.getElementById('cycle-status-text');
+          const bar=document.getElementById('cycle-bar'),fill=document.getElementById('cycle-bar-fill');
+          const startedAt=Date.now();let currentLabel=statusText.textContent;
+          const tick=setInterval(()=>{statusText.textContent=currentLabel+' ('+L.elapsed+' '+Math.round((Date.now()-startedAt)/1000)+'s)';},1000);
+          const setStatus=(label,pct)=>{currentLabel=label;statusText.textContent=label;
+            btn.innerHTML='<span class="cycle-spinner" aria-hidden="true"></span>'+label;
+            const v=Math.max(0,Math.min(100,Math.round(pct)));fill.style.width=v+'%';bar.setAttribute('aria-valuenow',String(v));};
+          let created=0,skipped=0,failed=0,dry=0,fallback=false;
+          try{
+          for(let wi=0;wi<weeks.length;wi++){
+            const w=weeks[wi],li=document.getElementById('cycle-week-'+w);
+            const basePct=wi/weeks.length*100,weekPct=100/weeks.length;
+            setStatus(L.week+' '+(wi+1)+' '+L.of+' '+weeks.length+' (s'+String(w).padStart(2,'0')+') — '+L.starting,basePct);
+            li.textContent='📁 s'+String(w).padStart(2,'0')+' — '+L.starting;
+            try{
+              const fd=new FormData(form);fd.delete('week');fd.append('week',w);fd.append('stream','1');
+              const res=await fetch('/cycle/import-week',{method:'POST',body:new URLSearchParams(fd),headers:{Accept:'application/x-ndjson'}});
+              if(!res.ok){const data=await res.json().catch(()=>({}));throw new Error(data.error||('HTTP '+res.status));}
+              let data=null;
+              const handle=ev2=>{
+                if(ev2.type==='progress'){
+                  setStatus(L.week+' '+(wi+1)+' '+L.of+' '+weeks.length+' · '+L.workout+' '+ev2.title+' ('+ev2.routine+'/'+ev2.routines+')',
+                    basePct+weekPct*(ev2.routines?ev2.routine/ev2.routines:0));
+                  li.textContent='📁 s'+String(w).padStart(2,'0')+' — '+L.workout+' '+ev2.title+' ('+ev2.routine+'/'+ev2.routines+')';
+                }else if(ev2.type==='done')data=ev2;
+                else if(ev2.type==='error')throw new Error(ev2.error||L.net);
+              };
+              if(res.body&&res.body.getReader){
+                const reader=res.body.getReader(),decoder=new TextDecoder();let buf='';
+                for(;;){const{done,value}=await reader.read();if(done)break;
+                  buf+=decoder.decode(value,{stream:true});
+                  let nl;while((nl=buf.indexOf('\n'))>=0){const line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);
+                    if(line)handle(JSON.parse(line));}}
+                if(buf.trim())handle(JSON.parse(buf.trim()));
+              }else{
+                const textBody=await res.text();
+                for(const line of textBody.split('\n'))if(line.trim())handle(JSON.parse(line));
+              }
+              if(!data)throw new Error(L.net);
+              if(data.dry_run){dry+=data.routines||0;li.textContent='📁 '+data.folder+' — '+(data.routines||0)+' '+L.dry;}
+              else{created+=data.created||0;skipped+=data.skipped||0;failed+=data.failed||0;fallback=fallback||!!data.folder_fallback;
+                li.textContent='📁 '+data.folder+' — '+(data.created||0)+' '+L.created+' · '+(data.skipped||0)+' '+L.skipped+' · '+(data.failed||0)+' '+L.failed
+                  +((data.items||[]).filter(i=>i.status==='failed').map(i=>' ✖ '+i.title+': '+(i.reason||'')).join(''));}
+            }catch(err){failed++;li.textContent='📁 s'+String(w).padStart(2,'0')+' — ✖ '+(err&&err.message?err.message:L.net);}
+            setStatus(L.week+' '+(wi+1)+' '+L.of+' '+weeks.length+' ✓',(wi+1)/weeks.length*100);
+            document.getElementById('cycle-total').textContent=(dry?dry+' '+L.dry:created+' '+L.created+' · '+skipped+' '+L.skipped+' · '+failed+' '+L.failed)+(fallback?' ⚠ '+L.folderFallback:'');
+          }
+          }finally{clearInterval(tick);}
+          const total=document.getElementById('cycle-total');
+          total.textContent=(failed?'⚠ ':'✅ ')+L.done+': '+total.textContent;
+          statusText.textContent=total.textContent;
+          btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent='↻ '+L.resume;
+        });})();
+        </script>`));
       }
-      if(url.pathname==="/cycle/import"&&request.method==="POST"){
-        const form=await request.formData();
-        if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p>`),403);
+      // One week per invocation: the whole 8-week cycle in a single Worker
+      // request blew the free-plan subrequest budget (~50) on 28/12
+      // (48/48 failed, nothing created). The preview client calls
+      // /cycle/import-week sequentially; /cycle/import stays as the
+      // no-JS/resume form and also processes a single week per submit
+      // when several are selected it imports the first pending week and
+      // tells the user to resubmit (idempotent skip makes that safe).
+      const runCycleImport=async(form,selectedWeeks,onProgress=null)=>{
         const text=String(form.get("text")||""), prefix=String(form.get("prefix")||"Antifofista 04").trim();
-        const selectedWeeks=form.getAll("week").map(Number).filter(n=>n>=1&&n<=8);
         const pt=lang==="pt";
-        if(!selectedWeeks.length) return respond(page(lang,`<p class='warn'>${pt?"Selecione ao menos uma semana.":"Select at least one week."}</p><p><a href='/cycle'>←</a></p>`),400);
         const {catalog,isMock}=await cycleCatalog();
         const {cycle,unresolved}=buildCycle(text,prefix,catalog);
         const noteChoices=(cycle.looseNotes||[]).map((note,i)=>({text:note.text,workout:note.workout,target:String(form.get(`note_target_${i}`)||""),weeks:String(form.get(`note_weeks_${i}`)||"all")}));
         applyLooseNotes(cycle,noteChoices);
         if(unresolved.length&&form.get("create_unresolved")!=="1"&&!isMock&&session.tokens)
-          return respond(page(lang,`<p class='warn'>⚠ ${pt?"Sem match (marque criar personalizados ou ajuste o texto)":"Unmatched (check create-custom or fix the text)"}: ${esc(unresolved.join(", "))}</p><p><a href='/cycle'>←</a></p>`),400);
+          return {error:(pt?"Sem match (marque criar personalizados ou ajuste o texto): ":"Unmatched (check create-custom or fix the text): ")+unresolved.join(", "),status:400,text,prefix,noteChoices,unresolved};
         const toPayload=(routine,folderId)=>{
           const exercises=routine.exercises.map(e=>{
             const rx=e.parsed;
@@ -1134,28 +1212,29 @@ export default {
         if(isMock||!session.tokens){
           const sel=cycle.folders.filter(f=>selectedWeeks.includes(f.week));
           const sample=sel[0]?.routines[0]?toPayload(sel[0].routines[0],null):null;
-          return respond(page(lang,`<p>${esc(t(lang,c.mockMode?"dry_run":"dry_run_not_connected"))}</p>
-          <p><strong>${sel.length}</strong> ${pt?"pastas":"folders"} · <strong>${sel.reduce((n,f)=>n+f.routines.length,0)}</strong> ${pt?"rotinas seriam criadas":"routines would be created"} (${sel.map(f=>esc(f.name)).join(", ")}).</p>
-          <pre>${esc(JSON.stringify(sample,null,2))}</pre><p><a href='/cycle'>← ${pt?"Voltar":"Back"}</a></p>`));
+          return {dryRun:true,isMock,sel,sample,text,prefix,noteChoices,unresolved};
         }
         session.tokens=await ensureFresh(c,session.tokens);
         const auth={Authorization:`Bearer ${session.tokens.access_token}`};
-        // create custom exercises for unmatched (disclosed + checked in preview)
+        // Custom exercises reuse the catalog already fetched for matching
+        // (no extra catalog pages per unresolved name).
         const customIds=new Map();
-        for(const name of unresolved) customIds.set(name,await createCustomExercise(c,session.tokens,name));
+        for(const name of unresolved) customIds.set(name,await createCustomExercise(c,session.tokens,name,catalog));
         for(const f of cycle.folders) for(const r of f.routines) for(const e of r.exercises)
           if(!e.exercise_template_id) e.exercise_template_id=customIds.get(e.exercise);
         let folderFallback=false;
+        // Folders listed once per invocation and reused for creation checks.
+        let knownFolders=null;
         const adapter={
-          listFolders:()=>routineFolders(c,session.tokens),
+          listFolders:async()=>{ knownFolders??=await routineFolders(c,session.tokens); return knownFolders; },
           createFolder:async title=>{
-            try{ return await createRoutineFolder(c,session.tokens,title); }
+            try{ const id=await createRoutineFolder(c,session.tokens,title,knownFolders); knownFolders?.push({id,title}); return id; }
             catch(err){ if(err.status===401||err.status===403){ folderFallback=true; return null; } throw err; }
           },
           listRoutines:async()=>{
             const out=[]; let pageNo=1;
             while(true){
-              const resp=await hevyRequest(`${c.apiBase}/v1/routines?page=${pageNo}&pageSize=10`,{headers:auth});
+              const resp=await hevyRequest(`${c.apiBase}/v1/routines?page=${pageNo}&pageSize=100`,{headers:auth});
               out.push(...(resp.routines||[]));
               if(pageNo>=(+resp.page_count||1)) return out;
               pageNo++;
@@ -1168,17 +1247,88 @@ export default {
               headers:{...auth,"Content-Type":"application/json"},body:JSON.stringify(payload)});
           },
         };
-        const report=await importCycleBatch(cycle,adapter,{selectedWeeks});
-        const rows=report.folders.map(f=>`<li>📁 <strong>${esc(f.name)}</strong> — ${f.created} ${pt?"criada(s)":"created"}, ${f.skipped} ${pt?"já existia(m)":"already existed"}, ${f.failed} ${pt?"falha(s)":"failed"}${f.items.filter(i=>i.status==="failed").map(i=>`<br><span class='warn'>✖ ${esc(i.title)}: ${esc(i.reason||"")}</span>`).join("")}</li>`).join("");
-        return respond(page(lang,`<h2>${report.failed?"⚠":"✅"} ${pt?"Importação do ciclo":"Cycle import"}: ${report.created} ${pt?"criadas":"created"} · ${report.skipped} ${pt?"puladas":"skipped"} · ${report.failed} ${pt?"falhas":"failed"}</h2>
-        ${folderFallback?`<p class='warn'>⚠ ${pt?"O Hevy não permitiu criar pastas com esta permissão — rotinas foram criadas sem pasta, com o nome da pasta no título. Nada foi fingido.":"Hevy did not allow folder creation with this permission — routines were created without folders, folder name in the title. Nothing was faked."}</p>`:""}
-        <ul>${rows}</ul>
-        <form method='post' action='/cycle/import'>${csrfField}
+        const report=await importCycleBatch(cycle,adapter,{selectedWeeks,lang,maxRetries:2,onProgress:onProgress||undefined});
+        return {report,folderFallback,text,prefix,noteChoices,unresolved};
+      };
+      if(url.pathname==="/cycle/import-week"&&request.method==="POST"){
+        const form=await request.formData();
+        if(form.get("csrf")!==session.csrf) return json({ok:false,error:t(lang,"csrf_error")},403);
+        const week=Number(form.get("week"));
+        if(!(week>=1&&week<=8)) return json({ok:false,error:lang==="pt"?"Semana inválida.":"Invalid week."},400);
+        const summarize=result=>{
+          if(result.error) return {ok:false,error:result.error};
+          if(result.dryRun){
+            const folder=result.sel[0];
+            return {ok:true,dry_run:true,week,folder:folder?.name||"",routines:folder?.routines.length||0};
+          }
+          const f=result.report.folders[0]||{name:"",created:0,skipped:0,failed:0,items:[]};
+          return {ok:true,week,folder:f.name,created:f.created,skipped:f.skipped,failed:f.failed,
+            folder_fallback:result.folderFallback,
+            items:f.items.map(i=>({title:i.title,status:i.status,reason:i.reason||null}))};
+        };
+        if(form.get("stream")!=="1"){
+          const result=await runCycleImport(form,[week]);
+          const summary=summarize(result);
+          return json(summary,summary.ok?200:(result.status||400));
+        }
+        // Streaming NDJSON progress (one event per routine) so the preview
+        // shows "Semana 3 de 8 · Treino C" live instead of a black screen.
+        // Refresh tokens before sealing the session cookie into the
+        // streaming response headers.
+        if(session.tokens&&!c.mockMode) session.tokens=await ensureFresh(c,session.tokens);
+        const encoder=new TextEncoder();
+        const stream=new ReadableStream({
+          async start(controller){
+            const send=obj=>controller.enqueue(encoder.encode(JSON.stringify(obj)+"\n"));
+            try{
+              send({type:"start",week});
+              const result=await runCycleImport(form,[week],prog=>
+                send({type:"progress",week:prog.week,title:prog.title,status:prog.status,
+                      routine:prog.routine,routines:prog.routines}));
+              const summary=summarize(result);
+              send(summary.ok?{type:"done",...summary}:{type:"error",error:summary.error});
+            }catch(err){
+              send({type:"error",error:lang==="pt"
+                ?"Algo deu errado nesta semana — contexto mantido, retome pra tentar de novo (existentes são puladas)."
+                :"Something went wrong this week — context kept, resume to retry (existing items are skipped)."});
+            }finally{ controller.close(); }
+          }
+        });
+        return respond(stream,200,"application/x-ndjson; charset=utf-8",
+          {"Cache-Control":"no-cache","X-Accel-Buffering":"no"});
+      }
+      if(url.pathname==="/cycle/import"&&request.method==="POST"){
+        const form=await request.formData();
+        if(form.get("csrf")!==session.csrf) return respond(page(lang,`<p class='warn'>${esc(t(lang,"csrf_error"))}</p>`),403);
+        const selectedWeeks=form.getAll("week").map(Number).filter(n=>n>=1&&n<=8);
+        const pt=lang==="pt";
+        if(!selectedWeeks.length) return respond(page(lang,`<p class='warn'>${pt?"Selecione ao menos uma semana.":"Select at least one week."}</p><p><a href='/cycle'>←</a></p>`),400);
+        // No-JS fallback: one week per submit (subrequest budget), resubmit
+        // to continue — existing folders/routines are skipped.
+        const week=selectedWeeks[0], remaining=selectedWeeks.slice(1);
+        const result=await runCycleImport(form,[week]);
+        const {text,prefix,noteChoices,unresolved}=result;
+        if(result.error) return respond(page(lang,`<p class='warn'>⚠ ${esc(result.error)}</p><p><a href='/cycle'>←</a></p>`),result.status||400);
+        const resumeForm=(label,weeks)=>`<form method='post' action='/cycle/import'>${csrfField}
         <input type='hidden' name='prefix' value='${esc(prefix)}'><textarea name='text' hidden>${esc(text)}</textarea>
-        ${selectedWeeks.map(w=>`<input type='hidden' name='week' value='${w}'>`).join("")}
+        ${weeks.map(w=>`<input type='hidden' name='week' value='${w}'>`).join("")}
         ${unresolved.length?`<input type='hidden' name='create_unresolved' value='1'>`:""}
         ${noteChoices.map((choice,i)=>`<input type='hidden' name='note_target_${i}' value='${esc(choice.target)}'><input type='hidden' name='note_weeks_${i}' value='${esc(choice.weeks)}'>`).join("")}
-        <div class="action-row"><button class='secondary'>↻ ${pt?"Retomar / rodar de novo (pula existentes)":"Resume / re-run (skips existing)"}</button><a class="text-link" href='/'>${esc(t(lang,"home"))}</a></div></form>`));
+        <div class="action-row"><button class='secondary'>${label}</button><a class="text-link" href='/'>${esc(t(lang,"home"))}</a></div></form>`;
+        if(result.dryRun){
+          const sel=result.sel;
+          return respond(page(lang,`<p>${esc(t(lang,c.mockMode?"dry_run":"dry_run_not_connected"))}</p>
+          <p><strong>${sel.length}</strong> ${pt?"pastas":"folders"} · <strong>${sel.reduce((n,f)=>n+f.routines.length,0)}</strong> ${pt?"rotinas seriam criadas":"routines would be created"} (${sel.map(f=>esc(f.name)).join(", ")}).</p>
+          <pre>${esc(JSON.stringify(result.sample,null,2))}</pre>
+          ${remaining.length?resumeForm(pt?`Continuar: importar semana ${remaining[0]} →`:`Continue: import week ${remaining[0]} →`,remaining):`<p><a href='/cycle'>← ${pt?"Voltar":"Back"}</a></p>`}`));
+        }
+        const report=result.report;
+        const rows=report.folders.map(f=>`<li>📁 <strong>${esc(f.name)}</strong> — ${f.created} ${pt?"criada(s)":"created"}, ${f.skipped} ${pt?"já existia(m)":"already existed"}, ${f.failed} ${pt?"falha(s)":"failed"}${f.items.filter(i=>i.status==="failed").map(i=>`<br><span class='warn'>✖ ${esc(i.title)}: ${esc(i.reason||"")}</span>`).join("")}</li>`).join("");
+        return respond(page(lang,`<h2>${report.failed?"⚠":"✅"} ${pt?"Importação do ciclo":"Cycle import"}: ${report.created} ${pt?"criadas":"created"} · ${report.skipped} ${pt?"puladas":"skipped"} · ${report.failed} ${pt?"falhas":"failed"}</h2>
+        ${result.folderFallback?`<p class='warn'>⚠ ${pt?"O Hevy não permitiu criar pastas com esta permissão — rotinas foram criadas sem pasta, com o nome da pasta no título. Nada foi fingido.":"Hevy did not allow folder creation with this permission — routines were created without folders, folder name in the title. Nothing was faked."}</p>`:""}
+        <ul>${rows}</ul>
+        ${remaining.length?`<p class='small'>${pt?`Faltam as semanas ${remaining.join(", ")} — uma semana por requisição pra respeitar o limite da Cloudflare.`:`Weeks ${remaining.join(", ")} remain — one week per request to respect Cloudflare limits.`}</p>`+resumeForm(pt?`Continuar: importar semana ${remaining[0]} →`:`Continue: import week ${remaining[0]} →`,remaining)
+          :resumeForm(pt?"↻ Retomar / rodar de novo (pula existentes)":"↻ Resume / re-run (skips existing)",selectedWeeks)}`));
       }
 
       return respond(page(lang,`<p>${esc(t(lang,"not_found"))}</p><p><a href='/'>${esc(t(lang,"home"))}</a></p>`),404);

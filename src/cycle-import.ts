@@ -350,6 +350,21 @@ export function applyLooseNotes(cycle, choices) {
  * of the parser and makes rate-limit/error behavior deterministic in tests.
  * Re-listing before every run makes a retry naturally idempotent.
  */
+/**
+ * Human-readable failure reason: never dump a giant docs URL per routine
+ * (the 28/12 failure repeated the Cloudflare subrequest URL 48 times).
+ */
+export function cleanErrorReason(error, lang="pt") {
+  const raw=String(error?.message||error||"").replace(/https?:\/\/\S+/g,"").replace(/\s+/g," ").trim();
+  if(/too many subrequests/i.test(raw))
+    return lang==="pt"
+      ? "Limite de requisições da Cloudflare atingido nesta invocação — retome a importação; pastas/rotinas já criadas são puladas."
+      : "Cloudflare subrequest limit hit in this invocation — resume the import; existing folders/routines are skipped.";
+  if(error?.status===429)
+    return lang==="pt" ? "Hevy limitando temporariamente (429) — retome em instantes." : "Hevy is temporarily rate-limiting (429) — resume shortly.";
+  return (raw||(lang==="pt"?"Erro desconhecido":"Unknown error")).slice(0,180);
+}
+
 export async function importCycleBatch(cycle, adapter, options={}) {
   const selectedWeeks=new Set(options.selectedWeeks || cycle.folders.map(f=>f.week));
   const folders=cycle.folders.filter(f=>selectedWeeks.has(f.week));
@@ -378,29 +393,32 @@ export async function importCycleBatch(cycle, adapter, options={}) {
       const folderId=existing?.id ?? await retry(()=>adapter.createFolder(folder.name));
       folderReport.status=existing?"reused":"created";
       folderReport.folderId=folderId;
+      // One routines listing per folder/week, not per routine: each listing
+      // is a Worker subrequest and the free-plan budget is ~50/invocation.
+      const existingRoutines=await retry(()=>adapter.listRoutines(folderId));
       for(const routine of folder.routines){
         routineIndex++;
         const title=folderId==null?`${folder.name} - ${routine.title}`:routine.title;
         try{
-          const existingRoutines=await retry(()=>adapter.listRoutines(folderId));
           const duplicate=existingRoutines.find(r=>norm(r.title)===norm(title) && String(r.folder_id??r.folder?.id??"")===String(folderId));
           if(duplicate){
             folderReport.skipped++;report.skipped++;
             folderReport.items.push({title,status:"skipped",reason:"Rotina já existe nesta pasta",id:duplicate.id});
           }else{
             await retry(()=>adapter.createRoutine({...routine,title,folder_id:folderId}));
+            existingRoutines.push({title,folder_id:folderId});
             folderReport.created++;report.created++;
             folderReport.items.push({title,status:"created"});
           }
         }catch(error){
           folderReport.failed++;report.failed++;
-          folderReport.items.push({title,status:"failed",reason:String(error?.message||error)});
+          folderReport.items.push({title,status:"failed",reason:cleanErrorReason(error,options.lang)});
         }
-        progress({folder:folderIndex+1,folders:folders.length,routine:routineIndex,routines:report.totalRoutines,report});
+        progress({folder:folderIndex+1,folders:folders.length,week:folder.week,folderName:folder.name,routine:routineIndex,routines:report.totalRoutines,title,status:folderReport.items.at(-1)?.status,report});
       }
     }catch(error){
       folderReport.status="failed";
-      folderReport.reason=String(error?.message||error);
+      folderReport.reason=cleanErrorReason(error,options.lang);
       const remaining=folder.routines.length;
       folderReport.failed+=remaining;report.failed+=remaining;
       for(const routine of folder.routines) folderReport.items.push({title:routine.title,status:"failed",reason:folderReport.reason});
