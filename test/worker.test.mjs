@@ -977,3 +977,12 @@ test("sticker title fit: shrink, wrap 2 lines, ellipsis only as last resort (all
   // Preview and PNG share the SVG; canvas height matches minimal SVG height.
   assert.match(script, /canvas\.height=style==="social"\?1920:style==="athlete"\?760:590/);
 });
+
+test("partial duplicate check note is plain and neutral, not a yellow warning", async () => {
+  const html=await (await req("/cycle?lang=pt")).text();
+  assert.match(html,/\.note\{color:var\(--muted\)/);
+  const src=await (await import("node:fs/promises")).readFile(new URL("../src/index.ts",import.meta.url),"utf8");
+  assert.match(src,/conferimos só as pastas recentes/);
+  assert.match(src,/pode ter duplicado — dá uma olhada no Hevy/);
+  assert.doesNotMatch(src,/Checagem de duplicidade parcial/);
+});

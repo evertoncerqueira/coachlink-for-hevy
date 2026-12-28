@@ -685,6 +685,7 @@ a.btn.secondary,button.secondary{background:#172433;border:1px solid #34485f;col
 .divider{height:1px;background:var(--line);margin:24px 0}
 .banner{background:rgba(242,189,98,.09);border:1px solid rgba(242,189,98,.25);color:#f1ca88;padding:12px 14px;border-radius:12px;font-size:13px;margin:0 0 18px}
 .warn{color:var(--warning);font-weight:600}
+.note{color:var(--muted);font-size:13px;font-weight:400}
 .ok{color:var(--success);font-weight:700}
 .table-wrap{overflow-x:auto;margin:16px 0 20px;border:1px solid var(--line);border-radius:13px}
 table{width:100%;min-width:650px;border-collapse:collapse;background:rgba(8,14,21,.28)}
@@ -1270,7 +1271,7 @@ export default {
         ${tree}
         <div id='cycle-progress' aria-live='polite' style='margin:14px 0'></div>
         <div class="action-row"><button id='cycle-import-btn'>${pt?"Importar semanas selecionadas":"Import selected weeks"} →</button><a class="text-link" href='/cycle'>← ${pt?"Editar texto":"Edit text"}</a></div>
-        <p class='small'>${pt?"A importação roda semana por semana (uma requisição por semana, dentro do limite da Cloudflare) e mostra o progresso aqui, sem sair desta tela. Retomável: rodar de novo pula o que já foi criado nesta sessão; em conta grande a checagem de duplicidade é limitada (pra caber no limite da Cloudflare) e avisa se foi parcial.":"Import runs week by week (one request per week, within Cloudflare limits) with progress shown here, without leaving this screen. Resumable: re-running skips what this session already created; on large accounts the duplicate check is bounded (to fit Cloudflare limits) and says when it was partial."}</p></form>
+        <p class='small'>${pt?"A importação roda semana por semana (uma requisição por semana, dentro do limite da Cloudflare) e mostra o progresso aqui, sem sair desta tela. Retomável: rodar de novo pula o que já foi criado nesta sessão; em conta grande conferimos só as pastas recentes (pra caber no limite) e avisamos se isso acontecer.":"Import runs week by week (one request per week, within Cloudflare limits) with progress shown here, without leaving this screen. Resumable: re-running skips what this session already created; on large accounts we only check recent folders (to fit the limits) and say when that happens."}</p></form>
         <style>@keyframes cycle-spin{to{transform:rotate(360deg)}}.cycle-spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:cycle-spin .7s linear infinite;vertical-align:-2px;margin-right:8px}.cycle-bar{height:10px;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06);margin:10px 0}.cycle-bar-fill{height:100%;width:0;background:var(--accent,#4c91ff);transition:width .35s ease}</style>
         <script>
         (()=>{const form=document.getElementById('cycle-import-form');if(!form)return;
@@ -1342,7 +1343,7 @@ export default {
               else{created+=data.created||0;skipped+=data.skipped||0;failed+=data.failed||0;fallback=fallback||!!data.folder_fallback;
                 weekState[w]={folder_id:data.folder_id??null,done_titles:data.done_titles||[]};
                 li.textContent='📁 '+data.folder+' — '+(data.created||0)+' '+L.created+' · '+(data.skipped||0)+' '+L.skipped+' · '+(data.failed||0)+' '+L.failed
-                  +((data.folder_check==='partial'||data.duplicate_check==='partial')?' ⚠ '+(pt?'checagem de duplicidade parcial (conta grande) — confira a pasta no Hevy':'partial duplicate check (large account) — check the folder in Hevy'):'')
+                  +((data.folder_check==='partial'||data.duplicate_check==='partial')?' ℹ '+(pt?'conta grande: conferimos só as pastas recentes; se já existia pasta com esse nome, pode ter duplicado — dá uma olhada no Hevy':'large account: we only checked recent folders; if a folder with this name already existed, it may have been duplicated — take a look in Hevy'):'')
                   +((data.items||[]).filter(i=>i.status==='failed').map(i=>' ✖ '+i.title+': '+(i.reason||'')).join(''));}
             }catch(err){failed++;li.textContent='📁 s'+String(w).padStart(2,'0')+' — ✖ '+(err&&err.message?err.message:L.net);}
             setStatus(L.week+' '+(wi+1)+' '+L.of+' '+weeks.length+' ✓',(wi+1)/weeks.length*100);
@@ -1518,7 +1519,7 @@ export default {
           ${remaining.length?resumeForm(pt?`Continuar: importar semana ${remaining[0]} →`:`Continue: import week ${remaining[0]} →`,remaining):`<p><a href='/cycle'>← ${pt?"Voltar":"Back"}</a></p>`}`));
         }
         const report=result.report;
-        const rows=report.folders.map(f=>`<li>📁 <strong>${esc(f.name)}</strong> — ${f.created} ${pt?"criada(s)":"created"}, ${f.skipped} ${pt?"já existia(m)":"already existed"}, ${f.failed} ${pt?"falha(s)":"failed"}${(f.folderCheck==="partial"||f.duplicateCheck==="partial")?`<br><span class='warn'>⚠ ${pt?"Checagem de duplicidade parcial (conta grande, varredura limitada pra caber no limite da Cloudflare) — confira a pasta no Hevy.":"Partial duplicate check (large account, bounded scan to fit Cloudflare limits) — check the folder in Hevy."}</span>`:""}${f.items.filter(i=>i.status==="failed").map(i=>`<br><span class='warn'>✖ ${esc(i.title)}: ${esc(i.reason||"")}</span>`).join("")}</li>`).join("");
+        const rows=report.folders.map(f=>`<li>📁 <strong>${esc(f.name)}</strong> — ${f.created} ${pt?"criada(s)":"created"}, ${f.skipped} ${pt?"já existia(m)":"already existed"}, ${f.failed} ${pt?"falha(s)":"failed"}${(f.folderCheck==="partial"||f.duplicateCheck==="partial")?`<br><span class='note'>ℹ ${pt?"Sua conta é grande, então pra não estourar o limite conferimos só as pastas recentes. Se já existia uma pasta com esse nome, pode ter duplicado — dá uma olhada no Hevy.":"Your account is large, so to stay within limits we only checked recent folders. If a folder with this name already existed, it may have been duplicated — take a look in Hevy."}</span>`:""}${f.items.filter(i=>i.status==="failed").map(i=>`<br><span class='warn'>✖ ${esc(i.title)}: ${esc(i.reason||"")}</span>`).join("")}</li>`).join("");
         const rerunState=report.folders[0]?{folderId:report.folders[0].folderId,doneTitles:report.folders[0].doneTitles}:null;
         return respond(page(lang,`<h2>${report.failed?"⚠":"✅"} ${pt?"Importação do ciclo":"Cycle import"}: ${report.created} ${pt?"criadas":"created"} · ${report.skipped} ${pt?"puladas":"skipped"} · ${report.failed} ${pt?"falhas":"failed"}</h2>
         ${result.folderFallback?`<p class='warn'>⚠ ${pt?"O Hevy não permitiu criar pastas com esta permissão — rotinas foram criadas sem pasta, com o nome da pasta no título. Nada foi fingido.":"Hevy did not allow folder creation with this permission — routines were created without folders, folder name in the title. Nothing was faked."}</p>`:""}
